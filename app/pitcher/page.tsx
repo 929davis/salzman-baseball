@@ -23,6 +23,8 @@ import {
   type ShoulderLaxity, type HipLaxity,
 } from '@/lib/bodyType'
 import { BENCHMARKS, benchmarkStatus } from '@/lib/benchmarks'
+import { currentWeekOf } from '@/lib/weekUtils'
+import { blockInfo, blockLabel } from '@/lib/programBlock'
 
 const C = {
   bg:'#0d1117',bg2:'#161b22',bg3:'#1c2333',border:'#30363d',
@@ -192,7 +194,9 @@ export default function PitcherDashboard(){
       setProfile(prof)
       const sevenDaysAgo=new Date(Date.now()-7*24*60*60*1000).toISOString().split('T')[0]
       const [progRes,logsRes,cmjRes,foodRes,fuelRes,weekFuelRes,videosRes,hopRes,plyoRes]=await Promise.all([
-        supabase.from('programs').select('*').eq('pitcher_id',prof.id).order('week_of',{ascending:false}).limit(1),
+        // This week's program (or the most recent earlier one). Upcoming weeks of a multi-week block are saved ahead
+        // of time and must not show until their week starts.
+        supabase.from('programs').select('*').eq('pitcher_id',prof.id).lte('week_of',currentWeekOf()).order('week_of',{ascending:false}).limit(1),
         supabase.from('session_logs').select('*').eq('pitcher_id',prof.id).order('log_date',{ascending:false}).limit(20),
         supabase.from('cmj_results').select('*').eq('pitcher_id',prof.id).order('test_date',{ascending:false}),
         supabase.from('food_logs').select('*').eq('pitcher_id',prof.id).eq('log_date',today).order('created_at'),
@@ -551,7 +555,22 @@ export default function PitcherDashboard(){
         {tab==='program'&&(
           <div>
             <div style={{fontSize:18,fontWeight:700,color:C.white,marginBottom:4}}>My Program</div>
-            <div style={{fontSize:12,color:C.textMuted,marginBottom:16}}>Week of {program?.week_of||'—'}</div>
+            <div style={{fontSize:12,color:C.textMuted,marginBottom:program&&blockInfo(program)?8:16}}>Week of {program?.week_of||'—'}</div>
+            {(()=>{
+              const info=blockInfo(program)
+              if(!info) return null
+              return (
+                <div style={{...card,marginBottom:16,padding:'12px 14px'}}>
+                  <div style={{fontSize:16,fontWeight:700,color:C.gold}}>{blockLabel(info)}</div>
+                  {info.blockName&&<div style={{fontSize:12,color:C.textMuted,marginTop:2}}>{info.blockName}</div>}
+                  <div style={{display:'flex',gap:4,marginTop:10}} aria-label={`Week ${info.week} of ${info.of}`}>
+                    {Array.from({length:info.of},(_,i)=>(
+                      <div key={i} style={{flex:1,height:6,borderRadius:3,background:i+1<info.week?C.goldDim:i+1===info.week?C.gold:C.border}}/>
+                    ))}
+                  </div>
+                </div>
+              )
+            })()}
             {latestCMJ&&(
               <div style={{...card,background:classCol.bg,border:`1px solid ${classCol.border}`,marginBottom:16}}>
                 <div style={{fontSize:10,color:classCol.text,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:4}}>Your Training Profile</div>
@@ -595,7 +614,7 @@ export default function PitcherDashboard(){
                             // all: see lib/plainLanguage.ts).
                             const prescription=ex.count!=null
                               ?`${ex.count} throws${ex.intent_level?` — ${intentLabel(ex.intent_level).plain}`:''}`
-                              :`${ex.sets}×${ex.reps}${ex.load?` @ ${ex.load}%`:''}`
+                              :`${ex.sets}×${ex.reps}${ex.load?` @ ${/^\d+(\.\d+)?%?$/.test(String(ex.load))?String(ex.load).replace(/%$/,'')+'%':ex.load}`:''}`
                             return (
                             <div key={i} style={{padding:'8px 10px',background:C.bg3,borderRadius:8,marginBottom:6,borderLeft:`3px solid ${catCol}`}}>
                               <div style={{fontSize:13,fontWeight:600,color:C.white,marginBottom:2}}>{ex.name}</div>

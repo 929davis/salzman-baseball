@@ -13,13 +13,14 @@ import ProgressOverview from '@/app/components/ProgressOverview'
 import MiniSparkline from '@/app/components/MiniSparkline'
 import TestVideoLink from '@/app/components/TestVideoLink'
 import { useTestVideos } from '@/lib/testVideos'
-import { restDaysRequired, daysUntilClearToThrow } from '@/lib/pitchSmart'
+import { daysUntilClearToThrow } from '@/lib/pitchSmart'
 import { bundleAllPrinciples, formatPrinciplesForPrompt, summarizePrinciples, type PrinciplesSection } from '@/lib/principlesSections'
 import { checkDeprecated, checkEquipmentTier, checkGateRequirement, checkThrowingIntent, checkCNSAdjacency, computeAthleteConstraints, renderAthleteConstraintsBlock, type EngineAthleteState, type EngineExercise, type EngineSlot } from '@/lib/engine'
 import PrinciplesSectionsEditor from '@/app/components/PrinciplesSectionsEditor'
 import { parseTime, calcCMJFn, classifyCMJ, validateCMJTimestamps } from '@/lib/cmj'
 import { CATEGORY_ORDER, CATEGORY_COLORS } from '@/lib/exerciseCategories'
-import { currentWeekOf, addWeeks } from '@/lib/weekUtils'
+import { currentWeekOf, addWeeks, mondayOf } from '@/lib/weekUtils'
+import { parseBlock, blockInfo, blockLabel, blockRowMeta, type ParsedBlock } from '@/lib/programBlock'
 import { intentLabel, gateLabel, stageLabel, tierLabel } from '@/lib/plainLanguage'
 import {
   HUMERAL_TORSION_HOW_TO_TEST, FEMORAL_TORSION_HOW_TO_TEST, FOOT_ARCH_HOW_TO_TEST,
@@ -99,6 +100,10 @@ const humanizeReason=(reason:string):string=>reason
   .replace(/\b(G[1-4]|T[1-4])\b/g,(m)=>`${gateLabel(m).plain} (${m})`)
   .replace(/\b(E[1-3])\b/g,(m)=>`${tierLabel(m).plain} (${m})`)
   .replace(/\b(I[1-5])\b/g,(m)=>`${intentLabel(m).plain} (${m})`)
+
+// Postgres/PostgREST codes for "column does not exist": the optional Week/Phase columns may not be added yet.
+const MISSING_COLUMN_CODES=['PGRST204','42703']
+type ProgramRowLite={id?:string,week_of:string,phase?:string|null,structured_days?:Record<string,unknown>|null}
 
 const serializeWeek=(structured:any)=>{
   const blocks:string[]=[]
@@ -441,6 +446,9 @@ export default function CoachDashboard(){
   const [loading,setLoading]=useState(true)
   const [program,setProgram]=useState<any>(null)
   const [viewingWeekOf,setViewingWeekOf]=useState<string>(currentWeekOf())
+  // First Monday of a multi-week block import (defaults to the current week).
+  const [blockStart,setBlockStart]=useState<string>(currentWeekOf())
+  const [blockWeeksInDb,setBlockWeeksInDb]=useState<Record<string,ProgramRowLite>>({})
   const [structuredDays,setStructuredDays]=useState<any>({})
   const [logs,setLogs]=useState<any[]>([])
   const [cmjResults,setCmjResults]=useState<any[]>([])
@@ -468,6 +476,7 @@ export default function CoachDashboard(){
   const [promptSectionSummary,setPromptSectionSummary]=useState('')
   const [coachNoteModal,setCoachNoteModal]=useState(false)
   const [coachNoteText,setCoachNoteText]=useState('')
+  const [claudeFullPrinciples,setClaudeFullPrinciples]=useState(false)
   const [cellNotes,setCellNotes]=useState<Record<string,string>>({})
   const [expandedCell,setExpandedCell]=useState<string|null>(null)
   const [copyModal,setCopyModal]=useState<{ex:any,fromKey:string}|null>(null)
@@ -788,14 +797,10 @@ export default function CoachDashboard(){
     }))
   }
 
-  const parseAndImportProgram=async(text:string)=>{
-    if(!program&&!selected) return
-    setImportSaving(true)
-    const VALID_DAYS=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY']
-    const VALID_CATS:string[]=[...CATEGORY_ORDER]
-
-    // Loaded fresh at import time (not from AthleteStatePanel's state, which may not be
-    // mounted/loaded for this pitcher) so validation always runs against the current row.
+  // Engine inputs for validating imported lines. Loaded fresh at import time (not from
+  // AthleteStatePanel's state, which may not be mounted/loaded for this pitcher) so validation always
+  // runs against the current row.
+  const loadImportContext=async()=>{
     const {data:athleteStateRow}=selected
       ? await supabase.from('athlete_state').select('*').eq('pitcher_id',selected.id).maybeSingle()
       : {data:null}
@@ -804,11 +809,18 @@ export default function CoachDashboard(){
       throwing_status:athleteStateRow?.throwing_status??null,
       gates_passed:athleteStateRow?.gates_passed??[],
     }
-    const allExercises=[...BUILT_IN_EXERCISES,...customExercises]
-    const exercisePool:EngineExercise[]=buildExercisePool()
+    return {engineAthleteState,allExercises:[...BUILT_IN_EXERCISES,...customExercises] as any[],exercisePool:buildExercisePool()}
+  }
 
-    const lines=text.split('\n').map((l:string)=>l.trim()).filter((l:string)=>l.length>0)
-    const newStructured={...structuredDays}
+  // Turns program text lines into a week's structured_days: the single place that parses and validates
+  // "Category | Exercise | Prescription" rows. Used by both the one-week import (merging into the week on
+  // screen) and the multi-week block import (each week starts empty).
+  const applyProgramLines=(rawLines:string[],base:Record<string,unknown>,ctx:{engineAthleteState:EngineAthleteState,allExercises:any[],exercisePool:EngineExercise[]})=>{
+    const {engineAthleteState,allExercises,exercisePool}=ctx
+    const VALID_DAYS=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY']
+    const VALID_CATS:string[]=[...CATEGORY_ORDER]
+    const lines=rawLines.map((l:string)=>l.trim()).filter((l:string)=>l.length>0&&!l.startsWith('#'))
+    const newStructured={...base}
     let currentDay=''
     let added=0
     const skipped:string[]=[]
@@ -881,7 +893,7 @@ export default function CoachDashboard(){
       if(!intentCheck.ok){skipped.push(`${exName}: ${intentCheck.reason}`);continue}
 
       const key=currentDay+'___'+cat
-      const current=newStructured[key]||[]
+      const current=(newStructured[key]||[]) as unknown[]
       newStructured[key]=[...current,{id:match.id||match.exercise_id,name:match.name,sets,reps,count,load,notes:'',cns:match.cns||'',intent_level,description:match.description||''}]
       added++
     }
@@ -892,26 +904,95 @@ export default function CoachDashboard(){
       DAYS.map(day=>({day,exercises:CATEGORIES.flatMap(c=>newStructured[`${day}___${c.key}`]||[])})),
       DAYS,
     )
+    return {structured:newStructured,added,skipped,cnsWarnings}
+  }
 
-    await saveProgram(newStructured,cellNotes)
-    setStructuredDays(newStructured)
+  const summarizeImport=(added:number,skipped:string[],cnsWarnings:{day1:string,day2:string}[])=>{
+    // Full list, not just the first 3 -- a paste is a bounded, human-typed week (dozens of lines at
+    // most), and truncating the one piece of diagnostic output this feature has was actively hiding
+    // information a coach needs to fix their own paste.
+    const skippedMsg=skipped.length>0?' Skipped '+skipped.length+': '+skipped.map(humanizeReason).join(', ')+'.':''
+    // Advisory only -- this never blocks or removes anything already added, unlike every skipped[] reason.
+    const warnMsg=cnsWarnings.length>0?' ⚠ High-CNS days back to back: '+cnsWarnings.map(w=>`${w.day1}/${w.day2}`).join(', ')+'.':''
+    return 'Added '+added+' exercise'+(added!==1?'s':'')+'.'+skippedMsg+warnMsg
+  }
+
+  const parseAndImportProgram=async(text:string)=>{
+    if(!selected) return
+    const block=parseBlock(text)
+    if(block.weeks.length>0){ await importBlock(block); return }
+    setImportSaving(true)
+    const ctx=await loadImportContext()
+    const result=applyProgramLines(text.split('\n'),structuredDays,ctx)
+    await saveProgram(result.structured,cellNotes)
+    setStructuredDays(result.structured)
     setImportSaving(false)
     setImportText('')
-    // Full list, not just the first 3 -- a paste is a bounded, human-typed week (dozens of
-    // lines at most), and truncating the one piece of diagnostic output this feature has was
-    // actively hiding information a coach needs to fix their own paste.
-    const skippedMsg=skipped.length>0?' Skipped '+skipped.length+': '+skipped.map(humanizeReason).join(', ')+'.':''
-    // Advisory only -- this never blocks or removes anything already added above, unlike every
-    // skipped[] reason, which is a real rejection.
-    const warnMsg=cnsWarnings.length>0?' ⚠ High-CNS days back to back: '+cnsWarnings.map(w=>`${w.day1}/${w.day2}`).join(', ')+'.':''
-    setImportResult('Added '+added+' exercise'+(added!==1?'s':'')+'.'+skippedMsg+warnMsg)
+    setImportResult(summarizeImport(result.added,result.skipped,result.cnsWarnings))
+  }
+
+  // Writes a multi-week block: one dated program row per week, starting at the chosen Monday. Each week
+  // REPLACES whatever that week held (after a confirmation if any of those weeks already has exercises).
+  // Future weeks never count as this week's prescribed load: the engine reads only the current week.
+  const importBlock=async(block:ParsedBlock)=>{
+    if(!selected) return
+    if(block.errors.length){ setImportResult('Fix the block first: '+block.errors.join(' ')); return }
+    const start=mondayOf(blockStart||currentWeekOf())
+    if(start<currentWeekOf()){ setImportResult('The block start can\'t be in a past week.'); return }
+    const weekDates=block.weeks.map((_,i)=>addWeeks(start,i))
+    setImportSaving(true)
+    const {data:existing}=await supabase.from('programs').select('id,week_of,structured_days').eq('pitcher_id',selected.id).in('week_of',weekDates)
+    const filled=((existing||[]) as ProgramRowLite[]).filter(r=>Object.values(r.structured_days||{}).some(v=>Array.isArray(v)&&v.length>0)).map(r=>r.week_of)
+    if(filled.length&&!window.confirm(`These weeks already have a program and will be replaced: ${filled.join(', ')}. Continue?`)){ setImportSaving(false); return }
+    const ctx=await loadImportContext()
+    const lines:string[]=[]
+    let labelSaved=true
+    for(let i=0;i<block.weeks.length;i++){
+      const result=applyProgramLines(block.weeks[i].lines,{},ctx)
+      const meta=blockRowMeta(block,i)
+      const base:Record<string,unknown>={structured_days:result.structured,days:{},carried_forward:false,first_edited_at:new Date().toISOString(),created_via:'direct'}
+      const row=((existing||[]) as ProgramRowLite[]).find(r=>r.week_of===weekDates[i])
+      const write=(payload:Record<string,unknown>)=>row
+        ? supabase.from('programs').update(payload).eq('id',row.id as string).select().single()
+        : supabase.from('programs').insert({...payload,pitcher_id:selected.id,week_of:weekDates[i]}).select().single()
+      let res=await write({...base,...meta})
+      // The Week/Phase columns are optional (sql/programs_block_phase.sql). If the database says they are
+      // missing, save the exercises anyway and say the label could not be stored.
+      if(res.error&&(MISSING_COLUMN_CODES.includes(res.error.code)||/block_|phase/i.test(res.error.message||''))){
+        labelSaved=false
+        res=await write(base)
+      }
+      if(res.error){ lines.push(`Week ${block.weeks[i].week} (${weekDates[i]}): FAILED to save — ${res.error.message}${res.error.code?` (code ${res.error.code})`:''}`); continue }
+      lines.push(`Week ${block.weeks[i].week} (${weekDates[i]})${block.weeks[i].phase?' · '+block.weeks[i].phase:''}: ${summarizeImport(result.added,result.skipped,result.cnsWarnings)}`)
+      if(weekDates[i]===viewingWeekOf&&res.data){ setProgram(res.data);setStructuredDays(res.data.structured_days||{});setCellNotes(res.data.days||{}) }
+    }
+    setImportSaving(false)
+    setImportText('')
+    if(!labelSaved) lines.push('Note: the Week/Phase label could not be stored because the database does not have those columns yet. Run sql/programs_block_phase.sql in the Supabase SQL Editor to turn it on. The exercises were saved.')
+    setImportResult(lines.join('\n'))
+    if(selected) await loadProgramForWeek(selected.id,viewingWeekOf)
   }
 
   const isCurrentWeek=viewingWeekOf===currentWeekOf()
+  // Past weeks are history and read-only; the current week and upcoming (block) weeks can be edited.
+  const isPastWeek=viewingWeekOf<currentWeekOf()
+  const canEdit=!isPastWeek
+  // Week/phase strip for a multi-week block: look up the phase of each sibling week once per block shown.
+  const viewedBlock=blockInfo(program)
+  useEffect(()=>{
+    if(!viewedBlock||!selected) return
+    let cancelled=false
+    const first=addWeeks(viewingWeekOf,-(viewedBlock.week-1))
+    const dates=Array.from({length:viewedBlock.of},(_,i)=>addWeeks(first,i))
+    supabase.from('programs').select('week_of,phase,block_week').eq('pitcher_id',selected.id).in('week_of',dates)
+      .then(({data})=>{ if(cancelled) return; const m:Record<string,ProgramRowLite>={}; ((data||[]) as ProgramRowLite[]).forEach(r=>{m[r.week_of]=r}); setBlockWeeksInDb(m) })
+    return ()=>{cancelled=true}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[program?.id,program?.block_week,viewingWeekOf,selected?.id])
 
   const saveProgram=async(structured:any,notes:any)=>{
     if (!selected)return
-    if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
+    if (!canEdit){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     if (program){
       const patch:any={structured_days:structured,days:notes}
       // First real edit on a carried-forward, never-touched row clears the ledger exclusion --
@@ -1070,7 +1151,7 @@ export default function CoachDashboard(){
 
   const confirmAddExercise=async()=>{
     if (!addForm||!pickerCell||!selected)return
-    if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
+    if (!canEdit){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     setAddError('')
     const {exercise,sets,reps,load,notes:exNotes}=addForm
 
@@ -1150,26 +1231,26 @@ export default function CoachDashboard(){
   }
 
   const removeExercise=async(key:string,idx:number)=>{
-    if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
+    if (!canEdit){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     const updated={...structuredDays,[key]:(structuredDays[key]||[]).filter((_:any,i:number)=>i!==idx)}
     setStructuredDays(updated);await saveProgram(updated,cellNotes)
   }
 
   const clearWeek=async()=>{
     if (!program)return
-    if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
+    if (!canEdit){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     if (!window.confirm(`Clear all exercises for ${selected?.full_name||'this pitcher'}'s current week? This cannot be undone.`))return
     setStructuredDays({});setCellNotes({})
     await saveProgram({},{})
   }
 
   const updateCellNote=async(day:string,cat:string,val:string)=>{
-    if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
+    if (!canEdit){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     const key=`${day}___${cat}`;const updated={...cellNotes,[key]:val}
     setCellNotes(updated);await saveProgram(structuredDays,updated)
   }
 
-  const buildPrompt=async(coachNote:string='')=>{
+  const buildPrompt=async(coachNote:string='',mode:'review'|'draft'='draft',fullPrinciples:boolean=false)=>{
     const lastPitchSession=logs.find((l:any)=>l.pitch_count!=null)||null
     const restOwed=lastPitchSession?daysUntilClearToThrow(lastPitchSession.pitch_count,lastPitchSession.log_date):0
     const lastCMJ=cmjResults[0]
@@ -1191,74 +1272,73 @@ export default function CoachDashboard(){
       .eq('pitcher_id',selected?.id).eq('week_of',currentWeekOf()).maybeSingle()
     const lastWeekSerialized=lastWeekRow?.structured_days?serializeWeek(lastWeekRow.structured_days):''
 
-    // Real exercise names only -- grounds the AI against BUILT_IN_EXERCISES + custom_exercises
-    // instead of it inventing plausible-sounding names from the principles doc's example lists
-    // (§9.2 names categories and a few examples per tier, not the full real library). A real
-    // test run invented "Front Squat", "Zone 2 Bike", and "Rower Intervals" -- none exist in
-    // the library, so all three would silently fail parseAndImportProgram's exact-name match
-    // and get skipped on paste. Grouped by the exercise's own `category` field (the same
-    // Pre-Throwing/Throwing/Post-Throwing/Speed-Power/Main/Accessory/Recovery categories the
-    // program itself uses) so the AI can pick a real name for the slot it's already writing.
-    const allExercisesForPrompt=[...BUILT_IN_EXERCISES,...customExercises].filter((e:any)=>!e.deprecated)
-    const exerciseLibraryBlock=CATEGORY_ORDER.map(cat=>{
-      const names=allExercisesForPrompt.filter((e:any)=>e.category===cat).map((e:any)=>e.name).sort()
-      return names.length>0?`${cat}: ${names.join(', ')}`:null
-    }).filter(Boolean).join('\n')
+    // Where this week sits in a multi-week block, so the answer fits the phase instead of guessing it.
+    const bi=blockInfo(program)
+    const blockLine=bi?`- Block: ${bi.blockName?bi.blockName+', ':''}${blockLabel(bi)}`:''
 
-    // Full principles document, every section, every time -- no tag-based selection or char
-    // budget. The doc is ~88,000 chars, comfortably within any modern model's context window,
-    // and selective inclusion produced the same silent-drop bug twice (most recently 56,466
-    // always-included chars against a 40,000 budget, meaning zero situational sections could
-    // ever fit). The computed constraints block above already tells the AI which parts of the
-    // document apply to this athlete right now -- it doesn't need sections pre-filtered on its
-    // behalf. Fetched fresh at click-time (not from page-level state) so an edit made moments
-    // ago in the Principles tab is guaranteed to be reflected here.
-    const {data:sectionRows}=await supabase.from('principles_sections').select('*')
-    const sections=(sectionRows||[]) as PrinciplesSection[]
-    const bundle=bundleAllPrinciples(sections)
-    const principlesBlock=formatPrinciplesForPrompt(bundle)
+    // Real exercise names only (draft mode) -- grounds the AI against BUILT_IN_EXERCISES +
+    // custom_exercises so it cannot invent names that would be skipped by the import's exact-name match.
+    // Review mode does not need the library at all, which is most of the saved text.
+    let exerciseLibraryBlock=''
+    if (mode==='draft'){
+      const allExercisesForPrompt=[...BUILT_IN_EXERCISES,...customExercises].filter((e:any)=>!e.deprecated)
+      exerciseLibraryBlock=CATEGORY_ORDER.map(cat=>{
+        const names=allExercisesForPrompt.filter((e:any)=>e.category===cat).map((e:any)=>e.name).sort()
+        return names.length>0?`${cat}: ${names.join(', ')}`:null
+      }).filter(Boolean).join('\n')
+    }
 
-    // "So I can see what the AI was actually given" -- logged to console for detail, and
-    // surfaced as a short visible line next to the Claude button (see render below).
-    console.log('[buildPrompt] principles sections sent:',bundle.sections.length,'~',bundle.totalChars,'chars')
-    console.log('[buildPrompt] computed constraints:',constraints)
-    setPromptSectionSummary(summarizePrinciples(bundle))
+    // The full principles document is ~95,000 characters (about 24,000 tokens) and was sent on every click.
+    // The computed constraints above already say which rules apply to this athlete right now, so it is now
+    // opt-in (the "Include full principles" box) rather than automatic. (It is fetched fresh at click time so
+    // an edit made moments ago in the Principles tab is reflected.)
+    let principlesBlock='', principlesNote='principles document not included (constraints above already apply the rules)'
+    if (fullPrinciples){
+      const {data:sectionRows}=await supabase.from('principles_sections').select('*')
+      const bundle=bundleAllPrinciples((sectionRows||[]) as PrinciplesSection[])
+      principlesBlock=formatPrinciplesForPrompt(bundle)
+      principlesNote=summarizePrinciples(bundle)
+    }
 
-    // One-time context handed over at click-time, not logged anywhere -- the fix for this
-    // prompt otherwise having no memory of anything Davis knows but hasn't (and won't) put
-    // into structured fields. Deliberately not persisted; see the modal that collects it.
-    const notePrefix=coachNote.trim()
-      ?`COACH'S NOTE — recency context not captured elsewhere:\n${coachNote.trim()}\n\n`
-      :''
+    // One-time context handed over at click-time, not logged anywhere.
+    const notePrefix=coachNote.trim()?`COACH'S NOTE: ${coachNote.trim()}\n\n`:''
 
-    const prompt=`${notePrefix}You are helping Coach Salzman write a weekly training program for pitcher ${selected?.full_name}.
+    const snapshot=`ATHLETE: ${selected?.full_name} | ${selected?.avg_velocity||'—'} mph avg | ${classification}${rule?` | emphasis: ${rule.emphasis}; load: ${rule.load_range}`:''}
+- Last outing: ${lastPitchSession?`${lastPitchSession.pitch_count} pitches on ${lastPitchSession.log_date} (${restOwed} rest day(s) still owed)`:'none logged'}
+${lastCMJ?`- CMJ: ${lastCMJ.jump_height_in?.toFixed(1)} in, RSImod ${lastCMJ.rsi_mod?.toFixed(2)}, ${lastCMJ.peak_power_per_kg?.toFixed(1)} W/kg`:'- CMJ: none'}
+${blockLine}
+- Recent logs (date: feeling/10, soreness): ${recentLogs.slice(0,5).map((l:any)=>`${l.log_date}: ${l.feeling||'—'}/10, ${(l.soreness||[]).join('/')||'none'}`).join('; ')||'none'}`.replace(/\n\n+/g,'\n')
 
-PITCHER DATA:
-- Avg Velocity: ${selected?.avg_velocity||'—'} mph
-- Weekly Pitches: ${selected?.weekly_pitches||'—'} | HE Throws: ${selected?.weekly_high_effort||'—'}
-- Last Outing: ${lastPitchSession?`${lastPitchSession.pitch_count} pitches on ${lastPitchSession.log_date} (Pitch Smart: ${restDaysRequired(lastPitchSession.pitch_count)} day(s) rest, ${restOwed} still owed)`:'No pitch count logged'}
-${lastCMJ?`- CMJ: Jump ${lastCMJ.jump_height_in?.toFixed(1)}in | RSImod ${lastCMJ.rsi_mod?.toFixed(2)} | PP/kg ${lastCMJ.peak_power_per_kg?.toFixed(1)} W/kg`:'- No CMJ data'}
-- Neuro Classification: ${classification}
-${rule?`- Training Emphasis: ${rule.emphasis} | Load Range: ${rule.load_range}`:''}
+    const thisWeek=lastWeekSerialized||'None on record.'
+    const prompt=mode==='review'
+      ? `${notePrefix}Review this week's program for a pitcher. Be brief.
 
-RECENT LOGS:
-${recentLogs.map((l:any)=>`  ${l.log_date}: vel=${l.velocity||'—'}mph, feeling=${l.feeling||'—'}/10, soreness=[${(l.soreness||[]).join(',')||'none'}]`).join('\n')||'  None.'}
+${snapshot}
 
 ${constraintsBlock}
 
-LAST WEEK'S PROGRAM:
-${lastWeekSerialized||'None on record.'}
+THIS WEEK'S PROGRAM:
+${thisWeek}
 
-EXERCISE LIBRARY (use only these exact names — do not invent a name that isn't here; if nothing fits, say so instead of guessing, and it can be added to the library):
+${principlesBlock?`TRAINING PRINCIPLES:\n${principlesBlock}\n\n`:''}Reply with at most 6 bullets, no preamble, no restating the program. Each bullet: the specific problem (day + exercise, or a rule above that is broken or at risk), then a one-line fix using the same format as the program. If nothing needs changing, reply "No changes needed" and one line why.`
+      : `${notePrefix}Write next week's program for a pitcher.
+
+${snapshot}
+
+${constraintsBlock}
+
+THIS WEEK'S PROGRAM (for progression; do not repeat the same primary lift in the same slot unless its load or intent progresses):
+${thisWeek}
+
+EXERCISE LIBRARY (use only these exact names; if nothing fits, say so instead of guessing):
 ${exerciseLibraryBlock||'No exercises available.'}
 
-TRAINING PRINCIPLES (${bundle.sections.length} section(s), ~${bundle.totalChars.toLocaleString()} chars):
-${principlesBlock||'No principles sections yet.'}
+${principlesBlock?`TRAINING PRINCIPLES:\n${principlesBlock}\n\n`:''}Output ONLY the program, ready to paste into Import: a day name on its own line (MONDAY...), then one row per exercise as "Category | Exercise Name | Prescription". Categories: Pre-Throwing, Throwing, Post-Throwing, Speed/Power, Main Exercises, Accessory, Recovery. Prescriptions: lifts "3x5 @ RPE 7" (a % only when a real 1RM is on file), throwing "35 @ I3" (count @ intent level), speed/power "3x3 @ 20%". After the program add at most 3 lines starting "Note:" and only for a real change from this week's day layout or a safety issue. No other commentary.`
 
-Write next week's program by day and category (Pre-Throwing, Throwing, Post-Throwing, Speed/Power, Main Exercises, Accessory, Recovery), using only exercise names from the EXERCISE LIBRARY above. Format lifting lines as "Exercise Name SxR @ RPE X" (a percentage instead only when a real 1RM is on file). Format throwing lines as "Exercise Name SxR @ I-level" (e.g. "@ I2"). Format speed-limited/ballistic Speed-Power lines (jumps, throws) as "Exercise Name SxR @ X%" using the bodyweight-percentage load bands from the load-by-exercise-class table. Do not repeat the same primary exercise in the same slot two weeks running unless you are progressing its load or intent — compare against last week's program above. If you move which day carries which session type away from the relevant week template (e.g. moving which days are high-CNS or which days carry throwing), say why in a coach note — don't rearrange it silently.`
+    console.log('[buildPrompt]',mode,'chars:',prompt.length,'computed constraints:',constraints)
+    setPromptSectionSummary(`${mode==='review'?'Review this week':'Draft next week'} — ${prompt.length.toLocaleString()} characters (about ${Math.round(prompt.length/4).toLocaleString()} tokens); ${principlesNote}. Copied: paste it into the Claude window that opened.`)
     navigator.clipboard.writeText(prompt).catch(()=>{})
     window.open('https://claude.ai','_blank')
-    alert('Prompt copied! Paste into Claude.')
   }
 
   const copyWeekToClipboard=async()=>{
@@ -1681,9 +1761,25 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                     <div style={{fontSize:12,fontWeight:700,color:C.white}}>Week of {viewingWeekOf}</div>
                     <button onClick={()=>navigateWeek(1)} style={{...S.btn(),padding:'5px 10px'}}>Next ▸</button>
                     {!isCurrentWeek&&<button onClick={jumpToCurrentWeek} style={{...S.btn('gold'),padding:'5px 10px'}}>Jump to Current</button>}
-                    {!isCurrentWeek&&<span style={{fontSize:11,color:C.gold,fontWeight:700}}>Read-only — past week</span>}
+                    {isPastWeek&&<span style={{fontSize:11,color:C.gold,fontWeight:700}}>Read-only — past week</span>}
+                    {!isPastWeek&&!isCurrentWeek&&<span style={{fontSize:11,color:C.blue,fontWeight:700}}>Upcoming week — editable, not counted as this week&apos;s load</span>}
                     {isCurrentWeek&&program?.carried_forward&&!program?.first_edited_at&&<span style={{fontSize:11,color:C.textMuted}}>Carried forward from last week, not yet edited — excluded from prescribed load until you make a change</span>}
                   </div>
+
+                  {viewedBlock&&(
+                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap' as const,marginBottom:12}}>
+                      <div style={{fontSize:13,fontWeight:700,color:C.gold}}>{blockLabel(viewedBlock)}</div>
+                      {viewedBlock.blockName&&<div style={{fontSize:11,color:C.textMuted}}>{viewedBlock.blockName}</div>}
+                      <div style={{display:'flex',gap:4,marginLeft:'auto'}}>
+                        {Array.from({length:viewedBlock.of},(_,i)=>{
+                          const date=addWeeks(viewingWeekOf,i-(viewedBlock.week-1))
+                          const active=i+1===viewedBlock.week
+                          const phase=blockWeeksInDb[date]?.phase
+                          return <button key={date} title={`${date}${phase?` · ${phase}`:''}`} onClick={()=>selected&&loadProgramForWeek(selected.id,date)} style={{...S.btn(active?'gold':undefined),padding:'4px 10px',fontSize:11}}>Wk {i+1}{date===currentWeekOf()?' •':''}</button>
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Suggested Corrective Work -- the Power Tests (Marginal/Deficit) and
                       Mobility/Stability Screens (Limited/Fail) sections from the Benchmarks tab,
@@ -1717,12 +1813,12 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                         </div>
                       ))}
                     </div>
-                    <button disabled={!isCurrentWeek} style={S.btn('gold')} onClick={()=>{setCoachNoteText('');setCoachNoteModal(true)}}>Claude</button>
-                    <button disabled={!isCurrentWeek} style={{...S.btn(),background:'rgba(88,166,255,0.1)',color:'#58a6ff',border:'1px solid rgba(88,166,255,0.3)'}} onClick={()=>{setImportModal(true);setImportResult(null)}}>Import</button>
+                    <button disabled={!isCurrentWeek} style={S.btn('gold')} onClick={()=>{setCoachNoteText('');setCoachNoteModal(true)}}>Ask Claude</button>
+                    <button disabled={!canEdit} style={{...S.btn(),background:'rgba(88,166,255,0.1)',color:'#58a6ff',border:'1px solid rgba(88,166,255,0.3)'}} onClick={()=>{setImportModal(true);setImportResult(null)}}>Import</button>
                     <button onClick={copyWeekToClipboard} style={S.btn()}>{copySuccess?'✓ Copied':'Copy Week'}</button>
-                    <button disabled={!isCurrentWeek} onClick={clearWeek} style={{...S.btn(),background:'rgba(248,81,73,0.1)',color:C.red,border:'1px solid rgba(248,81,73,0.3)'}}>Clear Week</button>
+                    <button disabled={!canEdit} onClick={clearWeek} style={{...S.btn(),background:'rgba(248,81,73,0.1)',color:C.red,border:'1px solid rgba(248,81,73,0.3)'}}>Clear Week</button>
                   </div>
-                  {promptSectionSummary&&<div style={{fontSize:11,color:C.textMuted,marginTop:-8,marginBottom:12}}>Last Claude prompt — {promptSectionSummary}</div>}
+                  {promptSectionSummary&&<div style={{fontSize:11,color:C.textMuted,marginTop:-8,marginBottom:12}}>{promptSectionSummary}</div>}
                   <div style={{overflowX:'auto' as const}}>
                     <div style={{minWidth:900}}>
                       <div style={{display:'grid',gridTemplateColumns:'130px repeat(7,1fr)',gap:4,marginBottom:4}}>
@@ -1760,15 +1856,15 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                                       {ex.notes&&<div style={{fontSize:9,color:C.textDim,fontStyle:'italic',marginTop:1}}>{ex.notes}</div>}
                                       {exerciseVideos[ex.id]&&<a href={exerciseVideos[ex.id]} target="_blank" rel="noopener noreferrer" style={{fontSize:9,color:C.blue,display:'block',marginTop:2}}>Video</a>}
                                     </div>
-                                    {isCurrentWeek&&<button onClick={()=>openPicker(day,cat.key,{idx:i,ex})} style={{background:'transparent',border:'none',color:C.gold,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>edit</button>}
-                                    {isCurrentWeek&&<button onClick={()=>setCopyModal({ex,fromKey:key})} style={{background:'transparent',border:'none',color:C.blue,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>copy</button>}
-                                    {isCurrentWeek&&<button onClick={()=>removeExercise(key,i)} style={{background:'transparent',border:'none',color:C.textDim,cursor:'pointer',fontSize:11,padding:'0 2px',lineHeight:1,flexShrink:0}}>x</button>}
+                                    {canEdit&&<button onClick={()=>openPicker(day,cat.key,{idx:i,ex})} style={{background:'transparent',border:'none',color:C.gold,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>edit</button>}
+                                    {canEdit&&<button onClick={()=>setCopyModal({ex,fromKey:key})} style={{background:'transparent',border:'none',color:C.blue,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>copy</button>}
+                                    {canEdit&&<button onClick={()=>removeExercise(key,i)} style={{background:'transparent',border:'none',color:C.textDim,cursor:'pointer',fontSize:11,padding:'0 2px',lineHeight:1,flexShrink:0}}>x</button>}
                                   </div>
                                   )
                                 })}
-                                {note&&!isExpanded&&<div style={{fontSize:9,color:C.textDim,fontStyle:'italic',marginTop:exercises.length>0?3:0,cursor:isCurrentWeek?'pointer':'default'}} onClick={()=>isCurrentWeek&&setExpandedCell(key)}>{note.length>40?note.slice(0,40)+'...':note}</div>}
-                                {isExpanded&&isCurrentWeek&&<textarea autoFocus style={{width:'100%',background:C.bg3,border:`1px solid ${cat.border}`,borderRadius:4,padding:'4px 6px',fontSize:10,color:C.text,resize:'none' as const,outline:'none',minHeight:52,boxSizing:'border-box' as const,marginTop:3,fontFamily:'system-ui'}} value={note} onChange={e=>updateCellNote(day,cat.key,e.target.value)} onBlur={()=>setExpandedCell(null)} placeholder="Coaching note..."/>}
-                                {isCurrentWeek&&(
+                                {note&&!isExpanded&&<div style={{fontSize:9,color:C.textDim,fontStyle:'italic',marginTop:exercises.length>0?3:0,cursor:canEdit?'pointer':'default'}} onClick={()=>canEdit&&setExpandedCell(key)}>{note.length>40?note.slice(0,40)+'...':note}</div>}
+                                {isExpanded&&canEdit&&<textarea autoFocus style={{width:'100%',background:C.bg3,border:`1px solid ${cat.border}`,borderRadius:4,padding:'4px 6px',fontSize:10,color:C.text,resize:'none' as const,outline:'none',minHeight:52,boxSizing:'border-box' as const,marginTop:3,fontFamily:'system-ui'}} value={note} onChange={e=>updateCellNote(day,cat.key,e.target.value)} onBlur={()=>setExpandedCell(null)} placeholder="Coaching note..."/>}
+                                {canEdit&&(
                                   <div style={{display:'flex',gap:3,marginTop:4}}>
                                     <button onClick={()=>openPicker(day,cat.key)} style={{flex:1,background:'transparent',border:`1px dashed ${C.border}`,borderRadius:4,color:C.textDim,fontSize:9,padding:'3px 0',cursor:'pointer',textAlign:'center' as const}}>+ exercise</button>
                                     <button onClick={()=>setExpandedCell(isExpanded?null:key)} style={{background:'transparent',border:`1px dashed ${C.border}`,borderRadius:4,color:C.textDim,fontSize:9,padding:'3px 5px',cursor:'pointer'}}>note</button>
@@ -2007,7 +2103,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
           {view==='principles'&&(
             <div>
               <div style={{fontSize:20,fontWeight:700,color:C.white,marginBottom:4}}>TRAINING PRINCIPLES</div>
-              <div style={{fontSize:13,color:C.textMuted,marginBottom:4}}>The "Claude" button on each pitcher's Program tab reads the engine-rule and context-matched sections below when generating that pitcher's prompt.</div>
+              <div style={{fontSize:13,color:C.textMuted,marginBottom:4}}>The &quot;Ask Claude&quot; button on each pitcher&apos;s Program tab builds a short prompt from the athlete&apos;s computed rules. These sections are only added to it when you tick &quot;Include the full principles document&quot;.</div>
               <div style={{fontSize:12,color:C.teal,marginBottom:16,padding:'8px 12px',background:'rgba(57,211,83,0.06)',border:'1px solid rgba(57,211,83,0.2)',borderRadius:6}}>
                 Legacy note: the exercise-library auto-suggest below still reads the old single-document Training Principles text (not these sections) — that cutover hasn't happened yet.
                 {Object.keys(parsedPrinciples).length>0&&<span style={{color:C.textMuted}}> · {Object.keys(parsedPrinciples).length} prescriptions detected from that legacy text.</span>}
@@ -2144,18 +2240,26 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
     {coachNoteModal&&(
       <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.7)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={()=>setCoachNoteModal(false)}>
         <div style={{background:'#1a1a2e',border:'1px solid rgba(255,255,255,0.1)',borderRadius:12,padding:24,width:480,maxWidth:'90vw'}} onClick={e=>e.stopPropagation()}>
-          <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:4}}>Anything about this guy this week?</div>
-          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Soreness, a good bullpen, something you noticed — optional. Not saved anywhere; just goes into this one prompt.</div>
+          <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:4}}>Ask Claude about {selected?.full_name||'this athlete'}</div>
+          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Copies a short, ready-made prompt and opens Claude. Nothing is sent from this app.</div>
           <textarea
             autoFocus
-            style={{width:'100%',height:100,background:'#0d0d1a',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px 12px',fontSize:13,color:'#fff',outline:'none',resize:'vertical' as const,boxSizing:'border-box' as const}}
-            placeholder="e.g. mentioned some elbow soreness Tuesday, nothing major but keep an eye on it..."
+            style={{width:'100%',height:64,background:'#0d0d1a',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px 12px',fontSize:13,color:'#fff',outline:'none',resize:'vertical' as const,boxSizing:'border-box' as const}}
+            placeholder="Anything Claude can't see? e.g. elbow soreness Tuesday (optional, not saved)"
             value={coachNoteText}
             onChange={e=>setCoachNoteText(e.target.value)}
           />
-          <div style={{display:'flex',gap:8,marginTop:12}}>
-            <button onClick={()=>{setCoachNoteModal(false);buildPrompt('')}} style={{flex:1,background:'transparent',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px',fontSize:13,color:'#888',cursor:'pointer'}}>Skip</button>
-            <button onClick={()=>{setCoachNoteModal(false);buildPrompt(coachNoteText)}} style={{flex:2,background:'rgba(232,184,75,0.15)',border:'1px solid rgba(232,184,75,0.4)',borderRadius:8,padding:'10px',fontSize:13,color:'#e8b84b',cursor:'pointer'}}>Generate Prompt</button>
+          <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,color:'#888',marginTop:10,cursor:'pointer'}}>
+            <input type="checkbox" checked={claudeFullPrinciples} onChange={e=>setClaudeFullPrinciples(e.target.checked)}/>
+            Include the full principles document (adds about 24,000 tokens; usually not needed)
+          </label>
+          <div style={{display:'flex',flexDirection:'column' as const,gap:8,marginTop:12}}>
+            <button onClick={()=>{setCoachNoteModal(false);buildPrompt(coachNoteText,'review',claudeFullPrinciples)}} style={{textAlign:'left' as const,background:'rgba(232,184,75,0.15)',border:'1px solid rgba(232,184,75,0.4)',borderRadius:8,padding:'10px 12px',fontSize:13,color:'#e8b84b',cursor:'pointer'}}>
+              <b>Review this week</b> <span style={{color:'#888'}}>· short · answer is up to 6 bullets</span><div style={{fontSize:11,color:'#888',marginTop:2}}>Checks this week against this athlete&apos;s rules and flags what to change.</div>
+            </button>
+            <button onClick={()=>{setCoachNoteModal(false);buildPrompt(coachNoteText,'draft',claudeFullPrinciples)}} style={{textAlign:'left' as const,background:'rgba(88,166,255,0.1)',border:'1px solid rgba(88,166,255,0.3)',borderRadius:8,padding:'10px 12px',fontSize:13,color:'#58a6ff',cursor:'pointer'}}>
+              <b>Draft next week</b> <span style={{color:'#888'}}>· answer is paste-ready for Import</span><div style={{fontSize:11,color:'#888',marginTop:2}}>Writes next week from this one, using only exercises in your library.</div>
+            </button>
           </div>
         </div>
       </div>
@@ -2186,7 +2290,8 @@ Trap Bar Jump | Main Exercises | Squat | High | Explosive jump holding empty tra
       <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.7)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={()=>setImportModal(false)}>
         <div style={{background:'#1a1a2e',border:'1px solid rgba(255,255,255,0.1)',borderRadius:12,padding:24,width:480,maxWidth:'90vw'}} onClick={e=>e.stopPropagation()}>
           <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:4}}>Import Program</div>
-          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Paste program text in the format:<br/><span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>MONDAY | Category | Exercise Name | Sets x Reps @ Load%</span></div>
+          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Paste or upload program text. One week: <span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>MONDAY</span> then <span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>Category | Exercise Name | 3x5 @ RPE 7</span> rows. A multi-week block (e.g. 4 weeks): put <span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>WEEK 1 | Phase name</span> above each week (optionally <span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>BLOCK: Name</span> first).</div>
+          <input type="file" accept=".txt,.md,text/plain" onChange={async e=>{const f=e.target.files?.[0]; if(f){setImportText(await f.text());setImportResult(null)} e.target.value=''}} style={{fontSize:12,color:'#888',marginBottom:10,maxWidth:'100%'}}/>
           <textarea
             style={{width:'100%',height:220,background:'#0d0d1a',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px 12px',fontSize:12,color:'#fff',outline:'none',resize:'vertical' as const,boxSizing:'border-box' as const,fontFamily:'monospace'}}
             placeholder={`MONDAY
@@ -2198,11 +2303,27 @@ Accessory | Single Arm DB Row | 3 x 6 @ 70%`}
             value={importText}
             onChange={e=>setImportText(e.target.value)}
           />
-          {importResult&&<div style={{fontSize:12,color:importResult.startsWith('✅')?'#39d353':'#f0883e',marginTop:8,lineHeight:1.5}}>{importResult}</div>}
+          {(()=>{
+            const b=parseBlock(importText)
+            if(!b.weeks.length) return null
+            const start=mondayOf(blockStart||currentWeekOf())
+            return (
+              <div style={{marginTop:8,padding:'8px 10px',border:'1px solid rgba(88,166,255,0.3)',borderRadius:8,fontSize:12,color:'#9ecbff',lineHeight:1.6}}>
+                <b>{b.weeks.length}-week block{b.blockName?`: ${b.blockName}`:''}</b> for {selected?.full_name}. Phases: {b.weeks.map(w=>`Wk ${w.week}${w.phase?` ${w.phase}`:''}`).join(', ')}.
+                <div style={{display:'flex',alignItems:'center',gap:8,marginTop:6}}>
+                  <span>Week 1 starts (Monday):</span>
+                  <input type="date" value={start} onChange={e=>setBlockStart(e.target.value)} min={currentWeekOf()} style={{background:'#0d0d1a',border:'1px solid rgba(255,255,255,0.15)',borderRadius:6,color:'#fff',padding:'4px 6px',fontSize:12}}/>
+                </div>
+                <div style={{color:'#888',marginTop:4}}>Fills {b.weeks.map((_,i)=>addWeeks(start,i)).join(', ')}. Weeks that already have a program are replaced (you will be asked first).</div>
+                {b.errors.length>0&&<div style={{color:'#f0883e',marginTop:4}}>{b.errors.join(' ')}</div>}
+              </div>
+            )
+          })()}
+          {importResult&&<div style={{fontSize:12,color:importResult.startsWith('✅')?'#39d353':'#f0883e',marginTop:8,lineHeight:1.5,whiteSpace:'pre-line' as const}}>{importResult}</div>}
           <div style={{display:'flex',gap:8,marginTop:12}}>
             <button onClick={()=>{setImportModal(false);setImportResult(null);setImportText('')}} style={{flex:1,background:'transparent',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px',fontSize:13,color:'#888',cursor:'pointer'}}>Cancel</button>
             <button onClick={()=>parseAndImportProgram(importText)} disabled={!importText.trim()||importSaving} style={{flex:2,background:importText.trim()?'rgba(88,166,255,0.15)':'rgba(255,255,255,0.05)',border:`1px solid ${importText.trim()?'rgba(88,166,255,0.4)':'rgba(255,255,255,0.1)'}`,borderRadius:8,padding:'10px',fontSize:13,color:importText.trim()?'#58a6ff':'#555',cursor:importText.trim()?'pointer':'not-allowed'}}>
-              {importSaving?'Importing...':'Import into Program'}
+              {importSaving?'Importing...':(parseBlock(importText).weeks.length>1?'Import block':'Import into Program')}
             </button>
           </div>
         </div>
