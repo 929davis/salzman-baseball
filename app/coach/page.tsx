@@ -269,6 +269,10 @@ const BUILT_IN_EXERCISES = [
   {id:'td_026',name:'Flat Ground',pattern:'Throwing',category:'Throwing',cns:'Moderate',description:'Pitching off flat ground rather than a mound, building toward full mound intensity.',movement_category:'throwing_progression_drill',equipment_tier:'E3',deprecated:false,throwing_phase:'Compete'},
   {id:'td_027',name:'Bullpen',pattern:'Throwing',category:'Throwing',cns:'High',description:'Pitching off a mound at competitive intensity in a practice setting.',movement_category:'throwing_progression_drill',equipment_tier:'E3',deprecated:false,throwing_phase:'Compete'},
   {id:'td_028',name:'Competition',pattern:'Throwing',category:'Throwing',cns:'High',description:'Live game pitching.',movement_category:'throwing_progression_drill',equipment_tier:'E3',deprecated:false,throwing_phase:'Compete'},
+  // Added from the coach's drill video playlist. Descriptions, CNS level and phase for these two are
+  // placeholders until the coach confirms them -- the videos could not be read when they were added.
+  {id:'td_029',name:'Ten Toes',pattern:'Throwing',category:'Throwing',cns:'Moderate',description:'Ten Toes throwing drill. See the demonstration video for the setup and cues. Description to be confirmed by the coach.',movement_category:'throwing_progression_drill',equipment_tier:'E3',deprecated:false,throwing_phase:null},
+  {id:'td_030',name:'Trace Throws',pattern:'Throwing',category:'Throwing',cns:'Moderate',description:'Trace Throws drill. See the demonstration video for the setup and cues. Description to be confirmed by the coach.',movement_category:'throwing_progression_drill',equipment_tier:'E3',deprecated:false,throwing_phase:null},
   // --- Bulk import (2026-10-11): BC primer series, throwing-phase additions, finger/arm-care
   // isometrics, ramp-up isometrics, and conditioning work. Two category overrides applied vs.
   // the source list -- see docs; Trap Bar Jump/med ball throws/Altitude Landing/Landmine
