@@ -27,6 +27,7 @@ import {
   SHOULDER_LAXITY_HOW_TO_TEST, HIP_LAXITY_HOW_TO_TEST,
 } from '@/lib/bodyType'
 import { flaggedPowerTests, flaggedMobilityScreens } from '@/lib/benchmarks'
+import { DEFAULT_DRILL_VIDEOS } from '@/lib/drillVideos'
 
 const C = {
   bg:'#0d1117',bg2:'#161b22',bg3:'#1c2333',border:'#30363d',
@@ -574,7 +575,7 @@ export default function CoachDashboard(){
       const {data:pr}=await supabase.from('principles').select('*').maybeSingle()
       if (pr){setPrinciples(pr.content)}
       const {data:vids}=await supabase.from('exercise_videos').select('*')
-      if (vids){const vm:Record<string,string>={};vids.forEach((v:any)=>{vm[v.exercise_id]=v.video_url});setExerciseVideos(vm)}
+      {const vm:Record<string,string>={...DEFAULT_DRILL_VIDEOS};(vids||[]).forEach((v:any)=>{vm[v.exercise_id]=v.video_url});setExerciseVideos(vm)}
       const {data:custom}=await supabase.from('custom_exercises').select('*').order('created_at')
       if (custom){setCustomExercises(custom.map((c:any)=>({...c,id:c.exercise_id})))}
       const {data:ovs}=await supabase.from('exercise_overrides').select('*')

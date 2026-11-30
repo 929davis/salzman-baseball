@@ -23,6 +23,7 @@ import {
   type ShoulderLaxity, type HipLaxity,
 } from '@/lib/bodyType'
 import { BENCHMARKS, benchmarkStatus } from '@/lib/benchmarks'
+import { DEFAULT_DRILL_VIDEOS } from '@/lib/drillVideos'
 
 const C = {
   bg:'#0d1117',bg2:'#161b22',bg3:'#1c2333',border:'#30363d',
@@ -210,7 +211,7 @@ export default function PitcherDashboard(){
       setFoodLogs(foodRes.data||[])
       setDailyFuelScore(fuelRes.data||null)
       setWeekFuelScores(weekFuelRes.data||[])
-      const videoMap: Record<string, string> = {}
+      const videoMap: Record<string, string> = { ...DEFAULT_DRILL_VIDEOS }
       ;(videosRes.data || []).forEach((v: any) => { videoMap[v.exercise_id] = v.video_url })
       setExerciseVideos(videoMap)
       setLoading(false)
