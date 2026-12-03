@@ -60,10 +60,12 @@ export default function RepVideoTool(props: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const urlRef = useRef<string | null>(null)
   const rafRef = useRef<number | null>(null)
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draggingRef = useRef(false)
 
   const [src, setSrc] = useState<string | null>(null)
   const [loadError, setLoadError] = useState('')
+  const [fileInfo, setFileInfo] = useState('')
   const [duration, setDuration] = useState(0)
   const [t, setT] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -207,17 +209,62 @@ export default function RepVideoTool(props: Props) {
     else v.pause()
   }, [])
 
+  const clearLoadTimer = () => { if (loadTimerRef.current != null) { clearTimeout(loadTimerRef.current); loadTimerRef.current = null } }
+  const failLoad = useCallback((text: string) => {
+    clearLoadTimer()
+    setLoadError(text)
+    setSrc(null)
+    setDuration(0)
+  }, [])
+
   const loadFile = useCallback((file: File) => {
+    clearLoadTimer()
     if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+    if (file.type && !file.type.startsWith('video/')) {
+      urlRef.current = null
+      setSrc(null)
+      setLoadError(`That file is a ${file.type}, not a video. Choose the video from your camera roll.`)
+      return
+    }
     const url = URL.createObjectURL(file)
     urlRef.current = url
     setLoadError(''); setMarks([]); setStabT(null); setMsg(null); setT(0); setDuration(0); setPlaying(false)
+    setFileInfo(`${file.name || 'video'} · ${(file.size / 1048576).toFixed(1)} MB${file.type ? ` · ${file.type}` : ''}`)
     setSrc(url)
-  }, [])
+    // A video the browser cannot decode sometimes never reports an error: the box just stays black.
+    // If nothing has loaded after 12 seconds, say so instead of leaving a black screen.
+    loadTimerRef.current = setTimeout(() => {
+      const v = videoRef.current
+      if (!v || v.readyState < 1 || !v.duration) {
+        failLoad(`This video would not open (${(file.size / 1048576).toFixed(0)} MB${file.type ? `, ${file.type}` : ''}). It is usually a format this browser cannot play. Try again in Safari on an iPhone or Chrome on Android, or re-save the clip as a standard MP4 (H.264) and choose it again.`)
+      }
+    }, 12000)
+  }, [failLoad])
 
   useEffect(() => () => {
+    clearLoadTimer()
     if (urlRef.current) URL.revokeObjectURL(urlRef.current)
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current)
+  }, [])
+
+  // Checks the first decoded frame. Some phones can read a clip's length and sound but cannot decode
+  // its picture (iPhone HEVC on Android or Windows), which shows up as a video that plays all black.
+  const checkFrame = useCallback(() => {
+    const v = videoRef.current
+    if (!v || !v.videoWidth || !v.videoHeight) return
+    try {
+      const c = document.createElement('canvas')
+      c.width = 24; c.height = 24
+      const ctx = c.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return
+      ctx.drawImage(v, 0, 0, 24, 24)
+      const d = ctx.getImageData(0, 0, 24, 24).data
+      let peak = 0
+      for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, d[i], d[i + 1], d[i + 2])
+      if (peak < 8) {
+        setLoadError('The video opened but the picture is black. If it stays black when you press play, this browser cannot decode the clip (common with iPhone slo-mo on Android or Windows). Try Safari on an iPhone, or re-save the clip as a standard MP4 (H.264).')
+      }
+    } catch { /* reading pixels is only a hint; ignore if the browser blocks it */ }
   }, [])
   useEffect(() => { const v = videoRef.current; if (v) v.playbackRate = rate }, [rate, src])
   useEffect(() => {
@@ -361,13 +408,28 @@ export default function RepVideoTool(props: Props) {
             <div style={{ position: 'relative', lineHeight: 0 }}>
               <video ref={videoRef} src={src} playsInline muted preload="auto"
                 style={{ maxHeight: '48vh', maxWidth: '100%', background: '#000', borderRadius: 4 }}
-                onLoadedMetadata={e => { setDuration(e.currentTarget.duration); e.currentTarget.playbackRate = rate }}
+                onLoadedMetadata={e => {
+                  const v = e.currentTarget
+                  if (!v.videoWidth || !v.videoHeight || !Number.isFinite(v.duration)) {
+                    failLoad('This browser read the file but found no picture in it (sound only, or a format it cannot decode). Try Safari on an iPhone or Chrome on Android, or re-save the clip as a standard MP4 (H.264).')
+                    return
+                  }
+                  clearLoadTimer()
+                  setDuration(v.duration); v.playbackRate = rate
+                }}
+                onLoadedData={checkFrame}
                 onTimeUpdate={sync} onSeeked={sync}
                 onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); sync() }} onEnded={() => setPlaying(false)}
                 onError={e => {
-                  setLoadError(`Couldn't load this video (error ${e.currentTarget.error?.code ?? '?'}). This browser may not decode the format. iPhone HEVC clips often fail on desktop Chrome/Firefox; try Safari or export as H.264.`)
-                  setSrc(null)
+                  failLoad(`Couldn't load this video (error ${e.currentTarget.error?.code ?? '?'}). This browser may not decode the format. iPhone HEVC clips often fail on desktop Chrome/Firefox; try Safari or export as H.264.`)
                 }} />
+              {!hasVideo && (
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, lineHeight: 1.4, color: C.white, fontSize: 12, textAlign: 'center', padding: 12 }}>
+                  <div style={{ fontWeight: 700 }}>Loading video…</div>
+                  <div style={{ color: C.textMuted, fontSize: 11 }}>{fileInfo}</div>
+                  <div style={{ color: C.textMuted, fontSize: 11 }}>Large slo-mo clips can take a few seconds.</div>
+                </div>
+              )}
               {hasVideo && (
                 <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', gap: 6, lineHeight: 1 }}>
                   <span style={{ background: 'rgba(13,17,23,0.82)', color: C.white, borderRadius: 14, padding: '5px 9px', fontSize: 11, fontWeight: 600 }}>{t.toFixed(3)} s</span>
