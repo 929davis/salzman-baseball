@@ -61,11 +61,13 @@ export default function RepVideoTool(props: Props) {
   const urlRef = useRef<string | null>(null)
   const rafRef = useRef<number | null>(null)
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const loadIdRef = useRef(0)
   const draggingRef = useRef(false)
 
   const [src, setSrc] = useState<string | null>(null)
   const [loadError, setLoadError] = useState('')
   const [fileInfo, setFileInfo] = useState('')
+  const [copying, setCopying] = useState(false)
   const [duration, setDuration] = useState(0)
   const [t, setT] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -217,8 +219,9 @@ export default function RepVideoTool(props: Props) {
     setDuration(0)
   }, [])
 
-  const loadFile = useCallback((file: File) => {
+  const loadFile = useCallback(async (file: File) => {
     clearLoadTimer()
+    const myLoad = ++loadIdRef.current
     if (urlRef.current) URL.revokeObjectURL(urlRef.current)
     if (file.type && !file.type.startsWith('video/')) {
       urlRef.current = null
@@ -226,17 +229,28 @@ export default function RepVideoTool(props: Props) {
       setLoadError(`That file is a ${file.type}, not a video. Choose the video from your camera roll.`)
       return
     }
-    const url = URL.createObjectURL(file)
-    urlRef.current = url
-    setLoadError(''); setMarks([]); setStabT(null); setMsg(null); setT(0); setDuration(0); setPlaying(false)
+    // On iPhone the picked clip is a temporary file that Safari can drop once the picker is
+    // finished with it, which leaves a black player. Copy it into memory first so it stays put.
+    let source: Blob = file
+    setLoadError(''); setSrc(null); setDuration(0)
     setFileInfo(`${file.name || 'video'} · ${(file.size / 1048576).toFixed(1)} MB${file.type ? ` · ${file.type}` : ''}`)
-    setSrc(url)
+    setCopying(true)
+    try {
+      source = new Blob([await file.arrayBuffer()], { type: file.type || 'video/quicktime' })
+    } catch { /* too big to copy: fall back to the file itself */ }
+    setCopying(false)
+    if (myLoad !== loadIdRef.current) return
+    // "#t=0.001" makes Safari draw the first frame instead of leaving the player black until play.
+    const url = URL.createObjectURL(source)
+    urlRef.current = url
+    setMarks([]); setStabT(null); setMsg(null); setT(0); setPlaying(false)
+    setSrc(`${url}#t=0.001`)
     // A video the browser cannot decode sometimes never reports an error: the box just stays black.
     // If nothing has loaded after 12 seconds, say so instead of leaving a black screen.
     loadTimerRef.current = setTimeout(() => {
       const v = videoRef.current
       if (!v || v.readyState < 1 || !v.duration) {
-        failLoad(`This video would not open (${(file.size / 1048576).toFixed(0)} MB${file.type ? `, ${file.type}` : ''}). It is usually a format this browser cannot play. Try again in Safari on an iPhone or Chrome on Android, or re-save the clip as a standard MP4 (H.264) and choose it again.`)
+        failLoad(`This video would not open (${(file.size / 1048576).toFixed(0)} MB${file.type ? `, ${file.type}` : ''}). Try choosing it again. If it still will not open, send Coach a screenshot of this message.`)
       }
     }, 12000)
   }, [failLoad])
@@ -262,7 +276,9 @@ export default function RepVideoTool(props: Props) {
       let peak = 0
       for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, d[i], d[i + 1], d[i + 2])
       if (peak < 8) {
-        setLoadError('The video opened but the picture is black. If it stays black when you press play, this browser cannot decode the clip (common with iPhone slo-mo on Android or Windows). Try Safari on an iPhone, or re-save the clip as a standard MP4 (H.264).')
+        setLoadError('The first frame looks black. Step forward or press play. If the picture stays black, send Coach a screenshot of this message.')
+      } else {
+        setLoadError(e => (e.startsWith('The first frame looks black') ? '' : e))
       }
     } catch { /* reading pixels is only a hint; ignore if the browser blocks it */ }
   }, [])
@@ -399,7 +415,7 @@ export default function RepVideoTool(props: Props) {
   return (
     <div style={{ marginBottom: 12 }}>
       <input ref={fileRef} type="file" accept="video/*" style={{ display: 'none' }}
-        onChange={e => { const f = e.target.files?.[0]; if (f) loadFile(f); e.target.value = '' }} />
+        onChange={e => { const input = e.target; const f = input.files?.[0]; if (f) loadFile(f).finally(() => { input.value = '' }) }} />
 
       <div style={{ background: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
         {/* Video */}
@@ -418,7 +434,7 @@ export default function RepVideoTool(props: Props) {
                   setDuration(v.duration); v.playbackRate = rate
                 }}
                 onLoadedData={checkFrame}
-                onTimeUpdate={sync} onSeeked={sync}
+                onTimeUpdate={sync} onSeeked={() => { sync(); checkFrame() }}
                 onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); sync() }} onEnded={() => setPlaying(false)}
                 onError={e => {
                   failLoad(`Couldn't load this video (error ${e.currentTarget.error?.code ?? '?'}). This browser may not decode the format. iPhone HEVC clips often fail on desktop Chrome/Firefox; try Safari or export as H.264.`)
@@ -442,8 +458,8 @@ export default function RepVideoTool(props: Props) {
               onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) loadFile(f) }}
               style={{ width: '100%', maxWidth: 320, border: `2px dashed ${C.border}`, background: 'transparent', color: C.textMuted, borderRadius: 14, padding: '36px 16px', cursor: 'pointer', fontSize: 13 }}>
               <div style={{ fontSize: 28, marginBottom: 8 }}>🎥</div>
-              <div style={{ color: C.white, fontWeight: 700, marginBottom: 4 }}>Choose a {title.toLowerCase()} video</div>
-              <div style={{ fontSize: 11, lineHeight: 1.5 }}>Film at 240 fps with the whole body in frame. Mark each moment in order.</div>
+              <div style={{ color: C.white, fontWeight: 700, marginBottom: 4 }}>{copying ? 'Preparing video…' : `Choose a ${title.toLowerCase()} video`}</div>
+              <div style={{ fontSize: 11, lineHeight: 1.5 }}>{copying ? `${fileInfo}. Large slo-mo clips can take a few seconds.` : 'Film at 240 fps with the whole body in frame. Mark each moment in order.'}</div>
             </button>
           )}
         </div>
