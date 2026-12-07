@@ -20,4 +20,10 @@ export const DEFAULT_DRILL_VIDEOS: Record<string, string> = {
   td_022: 'https://www.youtube.com/watch?v=A1m3Wug9QR8', // Posterior Hop Throw
   td_029: 'https://www.youtube.com/watch?v=Xc_c17Ji5b0', // Ten Toes
   td_030: 'https://www.youtube.com/watch?v=O4jbDGmxeMw', // Trace Throws
+  td_031: 'https://www.youtube.com/shorts/kWZ_zczreww', // Snap Throws
+  td_032: 'https://www.youtube.com/shorts/BXbUe8bHap8', // Split Stance Snap Throws
+  td_033: 'https://www.youtube.com/shorts/9b7v8kvvKL0', // Reverse Stationary Throws
+  td_034: 'https://www.youtube.com/shorts/qCvo_M7ihno', // Stepovers
+  td_035: 'https://www.youtube.com/shorts/M1rJJ_7Q_Ik', // Stomp and Step Overs
+  td_036: 'https://www.youtube.com/shorts/4HuVeVFp1oU', // Slide Steps
 }

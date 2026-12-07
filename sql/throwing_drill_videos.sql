@@ -27,5 +27,11 @@ insert into exercise_videos (exercise_id, video_url) values
   ('td_030', 'https://www.youtube.com/watch?v=O4jbDGmxeMw'),
   ('td_020', 'https://www.youtube.com/watch?v=fIxSuzmDEjU'),
   ('td_003', 'https://www.youtube.com/watch?v=kDLF_fClvMY'),
-  ('td_006', 'https://www.youtube.com/watch?v=UMeYM4IGUaA')
+  ('td_006', 'https://www.youtube.com/watch?v=UMeYM4IGUaA'),
+  ('td_031', 'https://www.youtube.com/shorts/kWZ_zczreww'),
+  ('td_032', 'https://www.youtube.com/shorts/BXbUe8bHap8'),
+  ('td_033', 'https://www.youtube.com/shorts/9b7v8kvvKL0'),
+  ('td_034', 'https://www.youtube.com/shorts/qCvo_M7ihno'),
+  ('td_035', 'https://www.youtube.com/shorts/M1rJJ_7Q_Ik'),
+  ('td_036', 'https://www.youtube.com/shorts/4HuVeVFp1oU')
 on conflict (exercise_id) do update set video_url = excluded.video_url;
