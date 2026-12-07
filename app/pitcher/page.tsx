@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, Fragment } from 'react'
+import { displayOrder, supersetInstruction } from '@/lib/superset'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import PitchingIQTab from '@/app/components/PitchingIQTab'
@@ -589,7 +590,7 @@ export default function PitcherDashboard(){
                           <div style={{fontSize:10,color:catCol,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:6,display:'flex',alignItems:'center',gap:8}}>
                             <span>{cat}</span>
                           </div>
-                          {exercises.map((ex:any,i:number)=>{
+                          {displayOrder<any>(exercises).map(({item:ex,idx:i,label:ssLabel,group:ssGroup,groupStart:ssStart})=>{
                             // Throwing slots are written as a count + intent code (e.g. "35 @
                             // I4"), not sets/reps -- plain language only here, never the raw
                             // code (I1-I5, gate codes, equipment tiers never reach this page at
@@ -598,13 +599,21 @@ export default function PitcherDashboard(){
                               ?`${ex.count} throws${ex.intent_level?` — ${intentLabel(ex.intent_level).plain}`:''}`
                               :`${ex.sets}×${ex.reps}${ex.load?` @ ${ex.load}%`:''}`
                             return (
-                            <div key={i} style={{padding:'8px 10px',background:C.bg3,borderRadius:8,marginBottom:6,borderLeft:`3px solid ${catCol}`}}>
-                              <div style={{fontSize:13,fontWeight:600,color:C.white,marginBottom:2}}>{ex.name}</div>
+                            <Fragment key={i}>
+                            {ssStart&&(
+                              <div style={{margin:'10px 0 6px'}}>
+                                <div style={{fontSize:11,fontWeight:800,color:C.gold,textTransform:'uppercase' as const,letterSpacing:'0.5px'}}>Superset {ssGroup}</div>
+                                <div style={{fontSize:11,color:C.textMuted,marginTop:1}}>{supersetInstruction(displayOrder(exercises).filter(e=>e.group===ssGroup))}</div>
+                              </div>
+                            )}
+                            <div style={{padding:'8px 10px',background:C.bg3,borderRadius:8,marginBottom:6,borderLeft:`3px solid ${ssGroup?C.gold:catCol}`}}>
+                              <div style={{fontSize:13,fontWeight:600,color:C.white,marginBottom:2}}>{ssLabel&&<span style={{color:C.gold,fontWeight:800,marginRight:6}}>{ssLabel}</span>}{ex.name}</div>
                               <div style={{fontSize:12,color:catCol,fontWeight:600}}>{prescription}</div>
                               {ex.description&&<div style={{fontSize:11,color:C.textDim,marginTop:3,lineHeight:1.5}}>{ex.description}</div>}
                               {ex.notes&&<div style={{fontSize:11,color:C.textMuted,marginTop:2,fontStyle:'italic'}}>{"Coach's note: "}{ex.notes}</div>}
                               {exerciseVideos[ex.id]&&<a href={exerciseVideos[ex.id]} target="_blank" rel="noopener noreferrer" style={{fontSize:11,color:C.blue,marginTop:4,display:'inline-block',textDecoration:'none'}}>▶ Watch Video</a>}
                             </div>
+                            </Fragment>
                             )
                           })}
                           {note&&<div style={{fontSize:12,color:C.textMuted,fontStyle:'italic',padding:'6px 10px',background:C.bg3,borderRadius:6}}>{note}</div>}

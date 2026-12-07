@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, Fragment } from 'react'
+import { parseSupersetLabel, displayOrder } from '@/lib/superset'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import PitchingIQTab from '@/app/components/PitchingIQTab'
@@ -109,7 +110,9 @@ const serializeWeek=(structured:any)=>{
       const key=`${day}___${cat.key}`
       const items=structured[key]||[]
       for(const ex of items){
-        dayLines.push(`${cat.key} | ${ex.name} | ${formatPrescription(ex)}`)
+        // A superset label ("A1") goes in an optional 4th field so a copied week re-imports intact.
+        const ssLabel=parseSupersetLabel(ex.ss)
+        dayLines.push(`${cat.key} | ${ex.name} | ${formatPrescription(ex)}${ssLabel?` | ${ssLabel}`:''}`)
       }
     }
     if(dayLines.length>0){
@@ -919,6 +922,9 @@ export default function CoachDashboard(){
       if(!currentDay){skipped.push(`No day set yet, ignored: "${line.slice(0,60)}"`);continue}
       if(parts.length<3){skipped.push(`Couldn't split into fields (found ${parts.length} using "|"): "${line.slice(0,60)}"`);continue}
       const [catRaw,exName,prescription]=parts
+      // Optional 4th field: a superset label such as "A1" or "A2". Anything else in that slot is
+      // ignored, as it always was, so older pastes with extra text keep importing.
+      const ssLabel=parseSupersetLabel(parts[3])
       // Accept the old "Conditioning" header for backward compatibility with pasted text
       // from before the rename — every exercise that used to live there is Speed/Power now.
       const cat=catRaw==='Conditioning'?'Speed/Power':catRaw
@@ -967,7 +973,7 @@ export default function CoachDashboard(){
 
       const key=currentDay+'___'+cat
       const current=newStructured[key]||[]
-      newStructured[key]=[...current,{id:match.id||match.exercise_id,name:match.name,sets,reps,count,load,notes:'',cns:match.cns||'',intent_level,description:match.description||''}]
+      newStructured[key]=[...current,{id:match.id||match.exercise_id,name:match.name,sets,reps,count,load,notes:'',cns:match.cns||'',intent_level,description:match.description||'',...(ssLabel?{ss:ssLabel}:{})}]
       added++
     }
 
@@ -1144,7 +1150,7 @@ export default function CoachDashboard(){
     setVideoSaved(false);setShowCustomForm(false);setAddError('')
     if (editItem){
       const ex=EXERCISE_DB.find(e=>e.id===editItem.ex.id)||editItem.ex
-      setAddForm({exercise:ex,sets:String(editItem.ex.sets),reps:String(editItem.ex.reps),load:editItem.ex.load||'',notes:editItem.ex.notes||''})
+      setAddForm({exercise:ex,sets:String(editItem.ex.sets),reps:String(editItem.ex.reps),load:editItem.ex.load||'',notes:editItem.ex.notes||'',ss:editItem.ex.ss||''})
       setVideoInput(exerciseVideos[editItem.ex.id]||'')
       setEditingProgramItem({key:`${day}___${cat}`,idx:editItem.idx})
     } else {
@@ -1157,7 +1163,9 @@ export default function CoachDashboard(){
     if (!addForm||!pickerCell||!selected)return
     if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
     setAddError('')
-    const {exercise,sets,reps,load,notes:exNotes}=addForm
+    const {exercise,sets,reps,load,notes:exNotes,ss:ssRaw}=addForm
+    const ssLabel=parseSupersetLabel(ssRaw)
+    if((ssRaw||'').trim()&&!ssLabel){setAddError('Superset label should look like A1, A2, B1.');return}
 
     // Step F: the picker was the one place an exercise could reach a program without running
     // the same structural checks parseAndImportProgram already applies to a bulk paste. Mirrors
@@ -1189,7 +1197,7 @@ export default function CoachDashboard(){
     if(!intentCheck.ok){setAddError(humanizeReason(intentCheck.reason));return}
 
     if (videoInput.trim()&&!exerciseVideos[exercise.id])await saveVideo(exercise.id,videoInput)
-    const newItem={id:exercise.id,name:exercise.name,sets:parseInt(sets)||0,reps:parseInt(reps)||0,load:load||'',notes:exNotes||'',cns:exercise.cns,category:exercise.category,pattern:exercise.pattern,description:exercise.description||''}
+    const newItem={id:exercise.id,name:exercise.name,sets:parseInt(sets)||0,reps:parseInt(reps)||0,load:load||'',notes:exNotes||'',cns:exercise.cns,category:exercise.category,pattern:exercise.pattern,description:exercise.description||'',...(ssLabel?{ss:ssLabel}:{})}
     let newStructured:any
     if (editingProgramItem){
       const list=[...(structuredDays[editingProgramItem.key]||[])]
@@ -1829,12 +1837,15 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                             const isExpanded=expandedCell===key
                             return(
                               <div key={day} style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:6,padding:6,minHeight:60}}>
-                                {exercises.map((ex:any,i:number)=>{
+                                {displayOrder<any>(exercises).map(({item:ex,idx:i,label:ssLabel,group:ssGroup,groupStart:ssStart})=>{
                                   const prescription=formatPrescriptionPlain(ex)
                                   return (
-                                  <div key={i} style={{background:cat.bg,borderLeft:`3px solid ${cat.color}`,borderRadius:4,padding:'4px 6px',marginBottom:3,display:'flex',alignItems:'flex-start',gap:5}}>
+                                  <Fragment key={i}>
+                                  {ssStart&&<div style={{fontSize:8,fontWeight:700,letterSpacing:'0.6px',color:C.gold,textTransform:'uppercase' as const,margin:'4px 0 2px 2px'}}>Superset {ssGroup}</div>}
+                                  <div style={{background:cat.bg,borderLeft:`3px solid ${ssGroup?C.gold:cat.color}`,borderRadius:4,padding:'4px 6px',marginBottom:3,display:'flex',alignItems:'flex-start',gap:5}}>
                                     <div style={{flex:1,minWidth:0}}>
                                       <div style={{display:'flex',alignItems:'center',gap:4,marginBottom:1}}>
+                                        {ssLabel&&<span style={{fontSize:9,fontWeight:800,color:C.gold,flexShrink:0}}>{ssLabel}</span>}
                                         <CNSDot cns={ex.cns}/>
                                         <span style={{fontSize:10,fontWeight:700,color:C.white,whiteSpace:'nowrap' as const,overflow:'hidden',textOverflow:'ellipsis',maxWidth:90}}>{ex.name}</span>
                                       </div>
@@ -1849,6 +1860,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                                     {isCurrentWeek&&<button onClick={()=>setCopyModal({ex,fromKey:key})} style={{background:'transparent',border:'none',color:C.blue,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>copy</button>}
                                     {isCurrentWeek&&<button onClick={()=>removeExercise(key,i)} style={{background:'transparent',border:'none',color:C.textDim,cursor:'pointer',fontSize:11,padding:'0 2px',lineHeight:1,flexShrink:0}}>x</button>}
                                   </div>
+                                  </Fragment>
                                   )
                                 })}
                                 {note&&!isExpanded&&<div style={{fontSize:9,color:C.textDim,fontStyle:'italic',marginTop:exercises.length>0?3:0,cursor:isCurrentWeek?'pointer':'default'}} onClick={()=>isCurrentWeek&&setExpandedCell(key)}>{note.length>40?note.slice(0,40)+'...':note}</div>}
@@ -2156,7 +2168,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                     const hasVideo=!!exerciseVideos[ex.id]
                     const isCustom=ex.id.startsWith('custom_')
                     return(
-                      <div key={ex.id} onClick={()=>{const p=lookupPrescription(ex.name,parsedPrinciples);setVideoInput(exerciseVideos[ex.id]||'');setAddForm({exercise:ex,sets:p?.sets||'3',reps:p?.reps||'4',load:p?.load||'',notes:''})}} style={{padding:'10px 14px',cursor:'pointer',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',gap:10}}>
+                      <div key={ex.id} onClick={()=>{const p=lookupPrescription(ex.name,parsedPrinciples);setVideoInput(exerciseVideos[ex.id]||'');setAddForm({exercise:ex,sets:p?.sets||'3',reps:p?.reps||'4',load:p?.load||'',notes:'',ss:''})}} style={{padding:'10px 14px',cursor:'pointer',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',gap:10}}>
                         <div style={{width:3,height:32,borderRadius:2,background:catColor,flexShrink:0}}/>
                         <div style={{flex:1,minWidth:0}}>
                           <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:3}}>
@@ -2199,6 +2211,10 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                       <input type="number" style={{width:'100%',background:C.bg3,border:`1px solid ${C.border}`,borderRadius:6,padding:'8px 10px',fontSize:15,fontWeight:600,color:C.white,boxSizing:'border-box' as const,outline:'none'}} placeholder={f.placeholder} value={(addForm as any)[f.key]} onChange={e=>setAddForm((prev:any)=>({...prev,[f.key]:e.target.value}))}/>
                     </div>
                   ))}
+                </div>
+                <div style={{marginBottom:12}}>
+                  <label style={{fontSize:10,color:C.textMuted,fontWeight:600,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:4,display:'block'}}>Superset (optional)</label>
+                  <input style={{width:'100%',background:C.bg3,border:`1px solid ${C.border}`,borderRadius:6,padding:'8px 10px',fontSize:13,color:C.text,boxSizing:'border-box' as const,outline:'none'}} placeholder="e.g. A1, then A2 on the exercise it pairs with" value={addForm.ss||''} onChange={e=>setAddForm((prev:Record<string,unknown>)=>({...prev,ss:e.target.value}))}/>
                 </div>
                 <div style={{marginBottom:12}}>
                   <label style={{fontSize:10,color:C.textMuted,fontWeight:600,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:4,display:'block'}}>Coaching Note (optional)</label>
