@@ -182,7 +182,7 @@ export default function BarSpeedTool() {
         onChange={e => { const input = e.target; const f = input.files?.[0]; if (f) loadFile(f).finally(() => { input.value = '' }) }} />
 
       <div style={{ background: C.bg2, border: `1px solid ${C.gold}55`, borderRadius: 10, padding: '10px 12px', marginBottom: 12, fontSize: 12, lineHeight: 1.5, color: C.text }}>
-        <b style={{ color: C.gold }}>Bar speed, test version.</b> For checking accuracy before athletes use it. Front squat, filmed side-on, with a 45 lb plate on the near side of the bar. The video stays on this device.
+        <b style={{ color: C.gold }}>Bar speed, test version.</b> For checking accuracy before athletes use it. Front squat, filmed side-on, with a 45 lb plate on the near side of the bar. The video stays on this device. Testing automatic body tracking on an iPhone? <a href="/cv-test" style={{ color: C.blue }}>Open the iPhone video test</a>.
       </div>
 
       <div style={{ background: C.panel, border: `1px solid ${C.border}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
