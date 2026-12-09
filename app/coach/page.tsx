@@ -10,6 +10,7 @@ import HopTestPanel from '@/app/components/HopTestPanel'
 import PlyoPushupPanel from '@/app/components/PlyoPushupPanel'
 import PitchMechanics2D from '@/app/components/PitchMechanics2D'
 import JumpVideoTool, { type CmjFormTimes } from '@/app/components/JumpVideoTool'
+import BarSpeedTool from '@/app/components/BarSpeedTool'
 import ProgressOverview from '@/app/components/ProgressOverview'
 import MiniSparkline from '@/app/components/MiniSparkline'
 import TestVideoLink from '@/app/components/TestVideoLink'
@@ -1632,7 +1633,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               <ProgressOverview pitcherId={selected.id} mode="coach"/>
 
               <div style={{display:'flex',gap:6,marginBottom:16,flexWrap:'wrap' as const}}>
-                {['overview','logs','program','iq','benchmarks','mechanics'].map(t=>(
+                {['overview','logs','program','iq','benchmarks','mechanics','bar speed'].map(t=>(
                   <button key={t} style={S.tab(tab===t)} onClick={()=>setTab(t)}>{t}</button>
                 ))}
               </div>
@@ -1891,6 +1892,10 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
 
               {tab==='mechanics'&&(
                 <div style={{padding:4}}><PitchMechanics2D pitcherId={selected.id}/></div>
+              )}
+
+              {tab==='bar speed'&&(
+                <div style={{padding:4}}><BarSpeedTool/></div>
               )}
             </div>
             )
