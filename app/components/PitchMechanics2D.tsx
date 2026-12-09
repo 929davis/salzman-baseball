@@ -338,7 +338,9 @@ const fmtRealTime = (videoSec:number, captureFps:number)=>videoToRealSec(videoSe
 const inpBase:React.CSSProperties = {width:'100%',background:C.bg3,border:`1px solid ${C.border}`,borderRadius:6,padding:'8px 10px',fontSize:13,color:C.text,outline:'none'}
 const lbl:React.CSSProperties = {fontSize:10,color:C.textMuted,fontWeight:600,marginBottom:4,textTransform:'uppercase' as const,letterSpacing:'0.5px',display:'block'}
 
-export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
+// `coach` shows the extra tools only a coach needs (per-frame logging, the full angle table, CSV export, the
+// hip-speed comparison). Athletes get the short version: video, timeline, setup summary, and results.
+export default function PitchMechanics2D({pitcherId,coach=false}:{pitcherId:string,coach?:boolean}){
   const supabase=createClient()
 
   const [scriptsReady,setScriptsReady]=useState(false)
@@ -358,7 +360,10 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
   const [logsLoading,setLogsLoading]=useState(true)
   const [rowA,setRowA]=useState('')
   const [rowB,setRowB]=useState('')
-  const [prepOpen,setPrepOpen]=useState(true)
+  const [prepOpen,setPrepOpen]=useState(false)
+  const [setupOpen,setSetupOpen]=useState(false)
+  const [angleOpen,setAngleOpen]=useState(coach)
+  const [marksOpen,setMarksOpen]=useState(false)
   const [sessionLabel,setSessionLabel]=useState('')
   const [frameNotes,setFrameNotes]=useState('')
   const [showNotes,setShowNotes]=useState(false)
@@ -818,10 +823,56 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
     )
   }
 
+  // The result of marking the timeline: how long each part of the delivery took, in real seconds.
+  // This is the first thing shown under the timeline; everything else is detail.
+  const shortName=(n:string)=>EVENT_DEFS.find(e=>e.name===n)?.short??n
+  const savedMarks=visibleEntries.filter(e=>e.keyEvent).sort((a,b)=>(rowRealSec(a)??0)-(rowRealSec(b)??0))
+  const bigTime=(label:string,sec:number)=>(
+    <div key={label} style={{flex:1,minWidth:0,background:C.goldBg,border:`1px solid ${C.goldDim}`,borderRadius:8,padding:'10px 12px'}}>
+      <div style={{fontSize:11,color:C.gold,lineHeight:1.3,minHeight:28}}>{label}</div>
+      <div style={{fontFamily:'monospace',fontSize:24,fontWeight:700,color:C.white,lineHeight:1.1,marginTop:4}}>{sec.toFixed(3)}<span style={{fontSize:12,color:C.textMuted,fontWeight:400,marginLeft:2}}>s</span></div>
+    </div>
+  )
+  const resultsBlock=(
+    <div style={{marginTop:wide?0:14}}>
+      <div style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:10,paddingBottom:8,borderBottom:`1px solid ${C.border}`}}>How long each part took</div>
+      {phaseDurations.consecutive.length===0 ? (
+        <div style={{padding:16,textAlign:'center' as const,color:C.textDim,fontSize:12,lineHeight:1.5,background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8}}>Mark two or more moments on the timeline and the times show up here.</div>
+      ) : (
+        <>
+          {(phaseDurations.footPlantToRelease!=null||phaseDurations.merToRelease!=null)&&(
+            <div style={{display:'flex',gap:10,marginBottom:10}}>
+              {phaseDurations.footPlantToRelease!=null&&bigTime('Foot plant to release',phaseDurations.footPlantToRelease)}
+              {phaseDurations.merToRelease!=null&&bigTime('Max layback to release',phaseDurations.merToRelease)}
+            </div>
+          )}
+          <div style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,overflow:'hidden'}}>
+            {phaseDurations.consecutive.map((d,i)=>(
+              <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'9px 12px',borderBottom:i<phaseDurations.consecutive.length-1?`1px solid ${C.border}`:'none'}}>
+                <span style={{fontSize:12,color:C.textMuted}}>{shortName(d.fromEvent)} → {shortName(d.toEvent)}</span>
+                <span style={{fontFamily:'monospace',fontSize:14,fontWeight:700,color:C.white,flexShrink:0}}>{d.durationSec.toFixed(3)}s</span>
+              </div>
+            ))}
+          </div>
+          {captureFps===30&&<div style={{marginTop:8,fontSize:11,color:C.gold,lineHeight:1.5}}>These times assume a normal-speed clip. If you filmed in slow-mo, tap Change above and pick 120 or 240 fps.</div>}
+        </>
+      )}
+      {legLoad&&legLoad.backKnee!=null&&(
+        <div style={{marginTop:10,background:'rgba(247,120,186,0.08)',border:'1px solid rgba(247,120,186,0.4)',borderRadius:8,padding:'10px 12px'}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
+            <span style={{fontSize:12,color:'#f778ba'}}>Back knee at the bottom of the load</span>
+            <span style={{fontFamily:'monospace',fontSize:14,fontWeight:700,color:C.white,flexShrink:0}}>{legLoad.backKnee.toFixed(0)}°</span>
+          </div>
+          <div style={{fontSize:11,color:C.textDim,marginTop:4,lineHeight:1.5}}>Smaller means a deeper sink into the back leg. Compare it with clips from the same camera spot.</div>
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <div ref={rootRef} style={{color:C.text,fontSize:13,minWidth:0,paddingLeft:'env(safe-area-inset-left)',paddingRight:'env(safe-area-inset-right)',paddingBottom:'env(safe-area-inset-bottom)'}}>
-      <div style={{fontSize:16,fontWeight:700,color:C.gold,marginBottom:2}}>2D Delivery Analysis</div>
-      <div style={{fontSize:11,color:C.textMuted,marginBottom:16}}>Pose-tracking runs entirely in the browser — nothing is uploaded anywhere except the frames you choose to log.</div>
+      <div style={{fontSize:16,fontWeight:700,color:C.gold,marginBottom:2}}>Delivery Analysis</div>
+      <div style={{fontSize:11,color:C.textMuted,marginBottom:12}}>Your video stays on this phone. Only the marks you save are stored.</div>
 
       {scriptError&&<div style={{color:C.red,fontSize:13,marginBottom:12,padding:10,background:'rgba(248,81,73,0.1)',borderRadius:8}}>{scriptError}</div>}
 
@@ -832,16 +883,15 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
             <div onClick={()=>setPrepOpen(o=>!o)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',cursor:'pointer'}}>
               <div style={{fontSize:12,fontWeight:700,color:C.text,display:'flex',alignItems:'center',gap:8}}>
                 <span style={{width:7,height:7,borderRadius:4,background:C.gold,display:'inline-block'}}/>
-                Before you upload — read this first
+                Filming tips
               </div>
               <span style={{color:C.textMuted,fontSize:11,transform:prepOpen?'rotate(180deg)':'none'}}>▾</span>
             </div>
             {prepOpen&&(
               <ol style={{margin:0,padding:'0 14px 14px 30px',fontSize:12,color:C.textMuted,lineHeight:1.7}}>
-                <li><b style={{color:C.text}}>Film in landscape</b> from the side (or down the base line), with the <b style={{color:C.text}}>whole body in frame</b> from a step before leg lift through follow-through. If feet or hands leave the frame, tracking breaks.</li>
-                <li><b style={{color:C.text}}>Keep the phone steady</b> (tripod or a fixed surface) and stand back so the stride never leaves the picture.</li>
-                <li><b style={{color:C.text}}>Plain background and even light</b> help. Avoid other people behind the pitcher and avoid backlighting.</li>
-                <li><b style={{color:C.text}}>Include a moment standing tall</b> (leg lift or standstill) to calibrate real-world measurements, and set the matching Camera View below.</li>
+                <li><b style={{color:C.text}}>Film from the side, in landscape,</b> with your whole body in the picture from before leg lift to follow-through.</li>
+                <li><b style={{color:C.text}}>Keep the phone still</b> (tripod or a fixed spot) and stand back so your stride stays in the frame.</li>
+                <li><b style={{color:C.text}}>Plain background, even light.</b> No one else behind you, no bright light behind you.</li>
               </ol>
             )}
           </div>
@@ -857,8 +907,7 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
           >
             {!videoLoaded&&(
               <div style={{color:C.textMuted,textAlign:'center' as const,fontSize:13,padding:20,zIndex:2}}>
-                <b style={{color:C.text}}>Drop a pitching video</b> or tap below to choose one<br/>
-                Analysis happens on this device — the video itself is never uploaded; only the measurements you log are saved.
+                <b style={{color:C.text}}>Choose a pitching video</b>
                 <div>
                   <input ref={fileInputRef} type="file" accept="video/*" style={{display:'none'}} onChange={onFileChange}/>
                   <button onClick={()=>fileInputRef.current?.click()} style={{marginTop:10,padding:'12px 22px',minHeight:44,background:C.gold,color:C.bg,border:'none',borderRadius:8,fontSize:15,fontWeight:700,cursor:'pointer'}}>Choose Video</button>
@@ -875,18 +924,20 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
 
           {videoLoaded&&(
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginTop:8,flexWrap:'wrap' as const}}>
-              <span style={{fontSize:10,color:C.textDim}}>Press and drag any joint marker to correct MediaPipe&apos;s tracking for this frame — a tag above the marker names it while you drag. Corrections reset when you move to a new frame.</span>
-              <button onClick={resetCorrections} style={{...btnStyle(),fontSize:11,padding:'8px 12px',minHeight:40,flexShrink:0}}>Reset corrections</button>
+              <span style={{fontSize:11,color:C.textDim}}>If a dot is off a joint, drag it into place.</span>
+              <button onClick={resetCorrections} style={{...btnStyle(),fontSize:11,padding:'8px 12px',minHeight:40,flexShrink:0}}>Reset dots</button>
             </div>
           )}
 
-          <div style={{display:'flex',alignItems:'center',gap:8,marginTop:12,flexWrap:'wrap' as const}}>
+          <div style={{display:'flex',alignItems:'center',gap:10,marginTop:12}}>
+            <input ref={scrubRef} type="range" min={0} max={100} defaultValue={0} onChange={onScrub} disabled={!videoLoaded} style={{flex:1,minWidth:0,accentColor:C.gold}}/>
+            <span ref={timecodeRef} style={{fontFamily:'monospace',fontSize:12,color:C.textMuted,minWidth:58,textAlign:'right' as const}}>0.000s</span>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:coach?'1fr 1fr 1fr 1fr':'1fr 1fr 1fr',gap:8,marginTop:8}}>
+            <button onClick={()=>stepFrame(-1)} disabled={!videoLoaded} style={{...btnStyle(),opacity:videoLoaded?1:0.35}}>◀ Frame</button>
             <button onClick={togglePlay} disabled={!videoLoaded} style={{...btnStyle(),opacity:videoLoaded?1:0.35}}>{isPlaying?'⏸ Pause':'▶ Play'}</button>
-            <button onClick={()=>stepFrame(-1)} disabled={!videoLoaded} style={{...btnStyle(),opacity:videoLoaded?1:0.35}}>⏮ −1 frame</button>
-            <button onClick={()=>stepFrame(1)} disabled={!videoLoaded} style={{...btnStyle(),opacity:videoLoaded?1:0.35}}>+1 frame ⏭</button>
-            <input ref={scrubRef} type="range" min={0} max={100} defaultValue={0} onChange={onScrub} disabled={!videoLoaded} style={{flex:1,minWidth:140,accentColor:C.gold}}/>
-            <span ref={timecodeRef} style={{fontFamily:'monospace',fontSize:12,color:C.textMuted,minWidth:70}}>0.000s</span>
-            <button onClick={()=>logFrame()} disabled={!videoLoaded||!latestMetrics||saving} style={{...btnStyle(true),opacity:(videoLoaded&&latestMetrics&&!saving)?1:0.35}}>{saving?'Saving...':'Log Frame'}</button>
+            <button onClick={()=>stepFrame(1)} disabled={!videoLoaded} style={{...btnStyle(),opacity:videoLoaded?1:0.35}}>Frame ▶</button>
+            {coach&&<button onClick={()=>logFrame()} disabled={!videoLoaded||!latestMetrics||saving} style={{...btnStyle(true),opacity:(videoLoaded&&latestMetrics&&!saving)?1:0.35}}>{saving?'Saving…':'Log frame'}</button>}
           </div>
 
           {/* Save feedback. Saving used to give no sign of success or failure; the real error text and code now show here. */}
@@ -900,74 +951,94 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
             <div style={{marginTop:8,fontSize:11,color:C.textMuted,lineHeight:1.5}}>{blockedReason}</div>
           )}
 
-          <DeliveryTimeline
-            events={EVENT_DEFS} marked={markedEvents} duration={toReal(videoDuration)} currentTime={toReal(currentTime)}
-            onSeek={seekToReal} onMark={name=>logFrame(name)} interchangeable={INTERCHANGEABLE_EVENTS}
-            canMark={videoLoaded&&!!latestMetrics&&!!sessionLabel.trim()}
-            markHint={blockedReason||(!sessionLabel.trim()?'Enter a Session Label below so the marks group into one pitch.':'Step or play a frame so pose tracking has a reading, then mark.')}
-            busy={saving}
-          />
-
-          <div style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,padding:14,marginTop:14,display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
-            <div>
-              <label style={lbl}>Camera View</label>
-              <select value={view} onChange={e=>setView(e.target.value as CameraView)} style={inp}>
-                <option value="side">Side view</option>
-                <option value="front">Front view</option>
-                <option value="back">Back view</option>
-                <option value="aerial">Aerial (overhead) view</option>
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Pitcher Throws</label>
-              <select value={handedness} onChange={e=>setHandedness(e.target.value as Handedness)} style={inp}>
-                <option value="R">Right-Handed</option>
-                <option value="L">Left-Handed</option>
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Athlete Height (inches)</label>
-              <input type="text" inputMode="decimal" placeholder="e.g. 72" value={heightIn} onChange={e=>setHeightIn(e.target.value)} style={inp}/>
-            </div>
-            <div>
-              <label style={lbl}>Capture Frame Rate</label>
-              <select value={fps} onChange={e=>setFps(e.target.value)} style={inp}>
-                {CAPTURE_FPS_OPTIONS.map(o=><option key={o.fps} value={String(o.fps)}>{o.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={lbl}>Calibration</label>
-              <button onClick={calibrate} disabled={!videoLoaded} style={{...btnStyle(),width:'100%',opacity:videoLoaded?1:0.35}}>Calibrate on this frame</button>
-            </div>
-            <div>
-              <label style={lbl}>Session Label</label>
-              <input type="text" placeholder="e.g. Bullpen 8/16" value={sessionLabel} onChange={e=>changeSessionLabel(e.target.value)} style={inp}/>
-            </div>
-            <div style={{gridColumn:'1/-1',fontSize:11,color:C.textMuted,lineHeight:1.5}}>
-              Pick the rate the phone <b style={{color:C.text}}>filmed</b> at, not how it plays back. An iPhone slow-motion clip is filmed at 240 (or 120) and plays at about 30, so its video clock runs {captureFps>30?`${captureFps/30}×`:'at the same speed as'} real time. Every time and duration below is converted to <b style={{color:C.text}}>real seconds</b> using this. A normal-speed clip should be set to 30.
-            </div>
-            <div style={{gridColumn:'1/-1'}}>
-              <div style={{fontSize:12,color:calibStatus.calibrated?C.teal:C.textMuted}}>{calibStatus.text}</div>
-            </div>
-            <div style={{gridColumn:'1/-1'}}>
-              {showNotes?(
-                <>
-                  <label style={lbl}>Note for the next logged mark</label>
-                  <input type="text" placeholder="e.g. front foot open at strike" value={frameNotes} onChange={e=>setFrameNotes(e.target.value)} style={inp}/>
-                </>
-              ):(
-                <button onClick={()=>setShowNotes(true)} style={{...btnStyle(),fontSize:12}}>+ Add a note to the next mark</button>
-              )}
-            </div>
+          {/* One line that says how the clip is set up, with the full form behind a tap. The frame rate is
+              the one setting that changes every time, so it stays visible (and turns amber at 30). */}
+          <div style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,marginTop:14,overflow:'hidden'}}>
+            <button onClick={()=>setSetupOpen(o=>!o)} aria-expanded={setupOpen} style={{width:'100%',display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'10px 14px',minHeight:44,background:'transparent',border:'none',color:C.text,cursor:'pointer',textAlign:'left' as const,touchAction:'manipulation'}}>
+              <span style={{fontSize:12,lineHeight:1.5}}>
+                {{side:'Side view',front:'Front view',back:'Back view',aerial:'Overhead view'}[view]} · {handedness==='R'?'Right-handed':'Left-handed'} · <span style={{color:captureFps===30?C.gold:C.text,fontWeight:700}}>filmed at {captureFps} fps</span>
+              </span>
+              <span style={{color:C.gold,fontSize:12,fontWeight:700,flexShrink:0}}>{setupOpen?'Done':'Change'}</span>
+            </button>
+            {setupOpen&&(
+              <div style={{padding:'0 14px 14px',display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div>
+                  <label style={lbl}>Camera view</label>
+                  <select value={view} onChange={e=>setView(e.target.value as CameraView)} style={inp}>
+                    <option value="side">Side view</option>
+                    <option value="front">Front view</option>
+                    <option value="back">Back view</option>
+                    <option value="aerial">Overhead view</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={lbl}>Throws</label>
+                  <select value={handedness} onChange={e=>setHandedness(e.target.value as Handedness)} style={inp}>
+                    <option value="R">Right-handed</option>
+                    <option value="L">Left-handed</option>
+                  </select>
+                </div>
+                <div style={{gridColumn:'1/-1'}}>
+                  <label style={lbl}>Filmed at (frames per second)</label>
+                  <select value={fps} onChange={e=>setFps(e.target.value)} style={inp}>
+                    {CAPTURE_FPS_OPTIONS.map(o=><option key={o.fps} value={String(o.fps)}>{o.label}</option>)}
+                  </select>
+                  <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,marginTop:6}}>Pick the speed the phone filmed at, not how it plays back. A normal clip is 30. An iPhone slow-mo clip is 120 or 240. This sets how long each part of the delivery really took.</div>
+                </div>
+                <div>
+                  <label style={lbl}>Height (inches)</label>
+                  <input type="text" inputMode="decimal" placeholder="e.g. 72" value={heightIn} onChange={e=>setHeightIn(e.target.value)} style={inp}/>
+                </div>
+                <div>
+                  <label style={lbl}>Stride length</label>
+                  <button onClick={calibrate} disabled={!videoLoaded} style={{...btnStyle(),width:'100%',opacity:videoLoaded?1:0.35}}>Measure on this frame</button>
+                </div>
+                <div style={{gridColumn:'1/-1',fontSize:11,color:calibStatus.calibrated?C.teal:C.textMuted,lineHeight:1.5}}>
+                  {calibStatus.calibrated?calibStatus.text:'Enter height, then pause on a frame where you are standing tall and tap Measure. This turns stride into a % of your height.'}
+                </div>
+                <div style={{gridColumn:'1/-1'}}>
+                  <label style={lbl}>Name for this clip</label>
+                  <input type="text" placeholder="e.g. Bullpen 8/16" value={sessionLabel} onChange={e=>changeSessionLabel(e.target.value)} style={inp}/>
+                </div>
+                {coach&&(
+                  <div style={{gridColumn:'1/-1'}}>
+                    {showNotes?(
+                      <>
+                        <label style={lbl}>Note for the next logged mark</label>
+                        <input type="text" placeholder="e.g. front foot open at strike" value={frameNotes} onChange={e=>setFrameNotes(e.target.value)} style={inp}/>
+                      </>
+                    ):(
+                      <button onClick={()=>setShowNotes(true)} style={{...btnStyle(),fontSize:12}}>+ Add a note to the next mark</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+
+          <div style={{marginTop:14}}>
+            <DeliveryTimeline
+              events={EVENT_DEFS} marked={markedEvents} duration={toReal(videoDuration)} currentTime={toReal(currentTime)}
+              onSeek={seekToReal} onMark={name=>logFrame(name)} interchangeable={INTERCHANGEABLE_EVENTS}
+              canMark={videoLoaded&&!!latestMetrics&&!!sessionLabel.trim()}
+              markHint={blockedReason||(!sessionLabel.trim()?'Give this clip a name under Change above so the marks group into one pitch.':'Step or play a frame so pose tracking has a reading, then mark.')}
+              busy={saving}
+            />
+          </div>
+
+          {!wide&&resultsBlock}
 
           <div style={{fontSize:12,fontFamily:'monospace',color:statusLine.kind==='loading'?C.gold:statusLine.kind==='ready'?C.teal:C.textMuted,marginTop:10}}>{statusLine.text}</div>
         </div>
 
-        <div style={{display:'flex',flexDirection:'column' as const,gap:16}}>
+        <div style={{display:'flex',flexDirection:'column' as const,gap:16,minWidth:0}}>
+          {wide&&resultsBlock}
           <div>
-            <div style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:10,paddingBottom:8,borderBottom:`1px solid ${C.border}`}}>Live Readout</div>
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <button onClick={()=>setAngleOpen(o=>!o)} aria-expanded={angleOpen} style={{width:'100%',display:'flex',justifyContent:'space-between',alignItems:'center',minHeight:44,padding:'0 2px 8px',background:'transparent',border:'none',borderBottom:`1px solid ${C.border}`,marginBottom:angleOpen?10:0,cursor:'pointer',touchAction:'manipulation'}}>
+              <span style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px'}}>Joint angles on this frame</span>
+              <span style={{color:C.textMuted,fontSize:11}}>{angleOpen?'Hide':'Show'}</span>
+            </button>
+            {angleOpen&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
               {latestMetrics?[
                 statCard('Front Knee', latestMetrics.frontKnee.toFixed(0), '°', 'frontKnee'),
                 statCard('Back Knee', latestMetrics.backKnee.toFixed(0), '°', 'backKnee'),
@@ -977,12 +1048,36 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
                 ...(view==='side'?[statCard('Stride Length', latestMetrics.stridePctHt?latestMetrics.stridePctHt.toFixed(0):'—', '%ht', 'stridePctHt', `${STRIDE_TARGET_PCT_HT[0]}–${STRIDE_TARGET_PCT_HT[1]}% ht`)]:[]),
                 statCard('Hip-Shoulder Sep', latestMetrics.hipShoulderSep.toFixed(0), '° (est)', 'hipShoulderSep', `${HIP_SHOULDER_SEP_TARGET_DEG[0]}–${HIP_SHOULDER_SEP_TARGET_DEG[1]}°`),
               ]:(
-                <div style={{gridColumn:'1/-1',color:C.textDim,fontSize:12,padding:20,textAlign:'center' as const}}>Play or step through a frame to see live joint angles.</div>
+                <div style={{gridColumn:'1/-1',color:C.textDim,fontSize:12,padding:20,textAlign:'center' as const}}>Play or step through a frame to see joint angles.</div>
               )}
-            </div>
+            </div>}
           </div>
 
-          <div>
+          {!coach&&(
+            <div>
+              <button onClick={()=>setMarksOpen(o=>!o)} aria-expanded={marksOpen} style={{width:'100%',display:'flex',justifyContent:'space-between',alignItems:'center',minHeight:44,padding:'0 2px 8px',background:'transparent',border:'none',borderBottom:`1px solid ${C.border}`,marginBottom:marksOpen?10:0,cursor:'pointer',touchAction:'manipulation'}}>
+                <span style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px'}}>Saved marks{sessionLabel.trim()?' for this clip':''} ({savedMarks.length})</span>
+                <span style={{color:C.textMuted,fontSize:11}}>{marksOpen?'Hide':'Show'}</span>
+              </button>
+              {marksOpen&&(savedMarks.length===0?(
+                <div style={{padding:16,textAlign:'center' as const,color:C.textDim,fontSize:12,background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8}}>Nothing saved yet. Use the Mark buttons on the timeline.</div>
+              ):(
+                <div style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,overflow:'hidden'}}>
+                  {savedMarks.map((e,i)=>(
+                    <div key={e.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 6px 6px 12px',borderBottom:i<savedMarks.length-1?`1px solid ${C.border}`:'none'}}>
+                      <div style={{flex:1,minWidth:0}}>
+                        <div style={{fontSize:13,color:C.text,fontWeight:600}}>{e.keyEvent}</div>
+                        <div style={{fontSize:11,color:C.textMuted,fontFamily:'monospace'}}>{rowRealSec(e)?.toFixed(3)??'—'} s</div>
+                      </div>
+                      <button aria-label={`Delete the ${e.keyEvent} mark`} onClick={()=>deleteEntry(e)} style={{background:'transparent',border:'none',color:C.red,fontSize:20,minHeight:44,minWidth:44,cursor:'pointer',touchAction:'manipulation'}}>×</button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {coach&&(<div>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10,paddingBottom:8,borderBottom:`1px solid ${C.border}`}}>
               <div style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px'}}>Frame Log</div>
               <span style={{fontSize:11,color:C.textMuted}}>{logsLoading?'Loading…':`${visibleEntries.length} frame${visibleEntries.length!==1?'s':''}`}</span>
@@ -1025,9 +1120,9 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
               )}
             </div>
             <div style={{fontSize:10,color:C.textDim,marginTop:6}}>Tap two rows to compare hip travel speed (shown once the video is calibrated). × deletes a mark.</div>
-          </div>
+          </div>)}
 
-          {pxPerInch&&(<div>
+          {coach&&pxPerInch&&(<div>
             <div style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:10,paddingBottom:8,borderBottom:`1px solid ${C.border}`}}>Speed Between Logged Frames</div>
             <div style={{display:'flex',gap:8,marginBottom:10}}>
               <select value={rowA} onChange={e=>setRowA(e.target.value)} style={{...inp,flex:1}}>
@@ -1045,53 +1140,10 @@ export default function PitchMechanics2D({pitcherId}:{pitcherId:string}){
             </div>
           </div>)}
 
-          <div>
-            <div style={{fontSize:11,fontWeight:700,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:4,paddingBottom:8,borderBottom:`1px solid ${C.border}`}}>Phase Durations — This Session</div>
-            <div style={{fontSize:10,color:C.textDim,marginBottom:10}}>Shows the time between each pair of events you marked on the timeline under the SAME Session Label above, in the order they happened. Leg lift, hand break and bottom of back leg loading can be marked in any order. Skip any event that doesn&apos;t apply. Matched by that label as plain text — relabeling or reusing a label will mix sessions. Durations are in <b style={{color:C.textMuted}}>real seconds</b> (video time ÷ {captureFps/30}, from the Capture Frame Rate above).</div>
-            {sessionLabel==='' ? (
-              <div style={{padding:16,textAlign:'center' as const,color:C.textDim,fontSize:12,background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8}}>Enter a Session Label above to compute phase durations for this pitch.</div>
-            ) : phaseDurations.consecutive.length===0 ? (
-              <div style={{padding:16,textAlign:'center' as const,color:C.textDim,fontSize:12,background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8}}>No two consecutive Key Events are tagged yet for session "{sessionLabel}".</div>
-            ) : (
-              <div style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,overflow:'hidden'}}>
-                {phaseDurations.consecutive.map((d,i)=>(
-                  <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'7px 10px',borderBottom:i<phaseDurations.consecutive.length-1?`1px solid ${C.border}`:'none'}}>
-                    <span style={{fontSize:11,color:C.textMuted}}>{d.fromEvent} → {d.toEvent}</span>
-                    <span style={{fontFamily:'monospace',fontSize:13,fontWeight:700,color:C.white}}>{d.durationSec.toFixed(3)}s</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            {legLoad&&legLoad.backKnee!=null&&(
-              <div style={{marginTop:10,background:'rgba(247,120,186,0.08)',border:'1px solid rgba(247,120,186,0.4)',borderRadius:8,padding:'8px 10px'}}>
-                <div style={{display:'flex',justifyContent:'space-between'}}>
-                  <span style={{fontSize:11,color:'#f778ba'}}>Bottom of Back Leg Loading</span>
-                  <span style={{fontFamily:'monospace',fontSize:13,fontWeight:700,color:C.white}}>{legLoad.backKnee.toFixed(0)}° back knee</span>
-                </div>
-                <div style={{fontSize:9,color:C.textDim,marginTop:3}}>Back-knee angle on the frame you marked as the bottom of the load. 180° is a straight leg; a smaller number is a deeper sink into the back leg. Estimated from one camera angle, so compare it between pitches from the same view.</div>
-              </div>
-            )}
-            {(phaseDurations.footPlantToRelease!=null||phaseDurations.merToRelease!=null) && (
-              <div style={{marginTop:10,background:C.goldBg,border:`1px solid ${C.goldDim}`,borderRadius:8,padding:'8px 10px',display:'flex',flexDirection:'column' as const,gap:6}}>
-                {phaseDurations.footPlantToRelease!=null && (
-                  <div style={{display:'flex',justifyContent:'space-between'}}>
-                    <span style={{fontSize:11,color:C.gold}}>Foot Plant → Release</span>
-                    <span style={{fontFamily:'monospace',fontSize:13,fontWeight:700,color:C.white}}>{phaseDurations.footPlantToRelease.toFixed(3)}s</span>
-                  </div>
-                )}
-                {phaseDurations.merToRelease!=null && (
-                  <div style={{display:'flex',justifyContent:'space-between'}}>
-                    <span style={{fontSize:11,color:C.gold}}>Max External Rotation → Release</span>
-                    <span style={{fontFamily:'monospace',fontSize:13,fontWeight:700,color:C.white}}>{phaseDurations.merToRelease.toFixed(3)}s</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
-      <div style={{fontSize:10,color:C.textDim,textAlign:'center' as const,marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>Estimates only — not a substitute for calibrated multi-camera capture. Hip-shoulder separation from a single 2D view is a rough approximation; see badges above for confidence.</div>
+      <div style={{fontSize:10,color:C.textDim,textAlign:'center' as const,marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>Estimates from one camera. Compare clips filmed from the same spot.</div>
     </div>
   )
 }

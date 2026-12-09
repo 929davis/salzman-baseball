@@ -2007,7 +2007,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               )}
 
               {tab==='mechanics'&&(
-                <div style={{padding:4}}><PitchMechanics2D pitcherId={selected.id}/></div>
+                <div style={{padding:4}}><PitchMechanics2D pitcherId={selected.id} coach/></div>
               )}
 
               {tab==='Bar speed tool'&&(
