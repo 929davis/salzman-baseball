@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { calcJumpHeight, validateCMJTimestamps } from '@/lib/cmj'
+import { loadPoseModel, makeFrameMeasure, clipFrames } from '@/lib/poseRunner'
+import { suggestJumps, frameTime } from '@/lib/poseSignals'
 
 // Fields the CMJ forms (athlete + coach) already use. Times are REAL seconds (video time divided
 // by the slow-mo factor) because calcCMJFn treats them as real time; '' means "not marked".
@@ -53,7 +55,9 @@ const fmtClock = (s: number, decimals = 0) => {
 // A previously saved CMJ result, used only for comparison (no video is stored with it).
 export type CmjHistoryEntry = { date: string; heightIn: number }
 
-export default function JumpVideoTool({ onApply, history }: { onApply?: (fields: CmjFormTimes) => void; history?: CmjHistoryEntry[] }) {
+// autoSuggest (coach pages only for now): adds a button that finds takeoff and landing with body tracking
+// and PLACES the markers as a suggestion. The markers are then checked and moved by hand as always.
+export default function JumpVideoTool({ onApply, history, autoSuggest }: { onApply?: (fields: CmjFormTimes) => void; history?: CmjHistoryEntry[]; autoSuggest?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -82,6 +86,34 @@ export default function JumpVideoTool({ onApply, history }: { onApply?: (fields:
   const [applyMsg, setApplyMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const slowMo = captureFps / PLAYBACK_FPS
+
+  // ---- automatic suggestion (optional) ----------------------------------------------------
+  const [suggestBusy, setSuggestBusy] = useState(false)
+  const [suggestMsg, setSuggestMsg] = useState('')
+  const suggestCancel = useRef(false)
+  const runSuggest = async () => {
+    const v = videoRef.current
+    if (!v || !(duration > 0)) return
+    v.pause()
+    suggestCancel.current = false
+    setSuggestBusy(true); setSuggestMsg('Starting body tracking. The first time can take a little while.')
+    try {
+      const { model } = await loadPoseModel()
+      const res = await suggestJumps(clipFrames(duration), makeFrameMeasure(v, model), {
+        onProgress: (d, n) => setSuggestMsg(`Looking at frame ${d} of ${n}…`),
+        shouldCancel: () => suggestCancel.current,
+      })
+      if (!res.jumps.length) { setSuggestMsg(`${res.note ?? 'No jump found.'} Mark it by hand instead.`); return }
+      const best = res.jumps.reduce((a, b) => (b.flightFrames > a.flightFrames ? b : a))
+      const to = frameTime(best.takeoffFrame), ld = frameTime(best.landingFrame)
+      setTakeoff(to); setLanding(ld); seek(to)
+      setSuggestMsg(`Suggested takeoff and landing${res.jumps.length > 1 ? ` (${res.jumps.length} jumps found, showing the longest)` : ''}. Step through the video to check each one, and move it by hand if it is off.`)
+    } catch (e) {
+      setSuggestMsg(`Automatic suggestion did not work on this device (${e instanceof Error ? e.message : String(e)}). Mark takeoff and landing by hand as usual.`)
+    } finally {
+      setSuggestBusy(false)
+    }
+  }
 
   // ---- derived jump numbers -------------------------------------------------------------
   const pair = useMemo(() => {
@@ -428,6 +460,12 @@ export default function JumpVideoTool({ onApply, history }: { onApply?: (fields:
         <div style={{ borderTop: `1px solid ${C.border}`, padding: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', opacity: hasVideo ? 1 : 0.45, pointerEvents: hasVideo ? 'auto' : 'none' }}>
           {!onApply && <button style={bigBtn(C.takeoff)} onClick={() => setTakeoff(videoRef.current?.currentTime ?? t)}>Set takeoff</button>}
           {!onApply && <button style={bigBtn(C.landing)} onClick={() => setLanding(videoRef.current?.currentTime ?? t)}>Set landing</button>}
+          {autoSuggest && (
+            <button style={bigBtn(C.gold)} disabled={suggestBusy} onClick={runSuggest}>{suggestBusy ? 'Working…' : 'Suggest automatically'}</button>
+          )}
+          {autoSuggest && suggestBusy && (
+            <button style={{ ...bigBtn('transparent', C.text), border: `1px solid ${C.border}` }} onClick={() => { suggestCancel.current = true }}>Stop</button>
+          )}
           <button style={{ ...bigBtn(C.cyan), opacity: pair ? 1 : 0.4 }} disabled={!pair} onClick={logJump}>+ Log Jump</button>
           {onApply && <span style={{ fontSize: 11, color: C.textDim }}>Mark Takeoff and Landing below, then log it to add to the session summary.</span>}
           {!onApply && (
@@ -437,6 +475,10 @@ export default function JumpVideoTool({ onApply, history }: { onApply?: (fields:
             </div>
           )}
         </div>
+
+        {autoSuggest && suggestMsg && (
+          <div style={{ borderTop: `1px solid ${C.border}`, padding: '8px 12px', fontSize: 12, color: C.cyan, lineHeight: 1.5 }}>{suggestMsg}</div>
+        )}
 
         {/* The six CMJ measurements, in order, named exactly as in the CMJ form (embedded use only) */}
         {onApply && (

@@ -11,6 +11,7 @@ import PlyoPushupPanel from '@/app/components/PlyoPushupPanel'
 import PitchMechanics2D from '@/app/components/PitchMechanics2D'
 import JumpVideoTool, { type CmjFormTimes } from '@/app/components/JumpVideoTool'
 import BarSpeedTool from '@/app/components/BarSpeedTool'
+import SprintVideoTool from '@/app/components/SprintVideoTool'
 import ProgressOverview from '@/app/components/ProgressOverview'
 import MiniSparkline from '@/app/components/MiniSparkline'
 import TestVideoLink from '@/app/components/TestVideoLink'
@@ -1702,7 +1703,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               <ProgressOverview pitcherId={selected.id} mode="coach"/>
 
               <div style={{display:'flex',gap:6,marginBottom:16,flexWrap:'wrap' as const}}>
-                {['overview','logs','program','iq','benchmarks','mechanics','Bar speed tool'].map(t=>(
+                {['overview','logs','program','iq','benchmarks','mechanics','Bar speed tool','Sprint tool'].map(t=>(
                   <button key={t} style={S.tab(tab===t)} onClick={()=>setTab(t)}>{t}</button>
                 ))}
               </div>
@@ -1981,6 +1982,10 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
 
               {tab==='Bar speed tool'&&(
                 <div style={{padding:4}}><BarSpeedTool/></div>
+              )}
+
+              {tab==='Sprint tool'&&(
+                <div style={{padding:4}}><SprintVideoTool/></div>
               )}
             </div>
             )
@@ -2439,7 +2444,7 @@ Accessory | Single Arm DB Row | 3 x 6 @ 70%`}
           <div style={{fontSize:12,color:C.textMuted,marginBottom:16}}>{cmjEditingId?'Correcting a previously logged test. Re-check the frame timestamps and recalculate.':'Film at 240fps, scrub in Photos app, enter timestamps below.'}</div>
 
           <div style={{marginBottom:16}}>
-            <JumpVideoTool history={cmjResults.filter(r=>r.jump_height_in!=null).map(r=>({date:r.test_date,heightIn:r.jump_height_in}))} onApply={(t:CmjFormTimes)=>{setCmjForm(f=>({...f,...t}));setCmjCalc(null);setCmjErr('')}}/>
+            <JumpVideoTool autoSuggest history={cmjResults.filter(r=>r.jump_height_in!=null).map(r=>({date:r.test_date,heightIn:r.jump_height_in}))} onApply={(t:CmjFormTimes)=>{setCmjForm(f=>({...f,...t}));setCmjCalc(null);setCmjErr('')}}/>
           </div>
 
           <div style={{fontSize:11,color:C.textMuted,fontWeight:600,marginBottom:6,textTransform:'uppercase' as const,letterSpacing:'0.5px'}}>Date</div>
