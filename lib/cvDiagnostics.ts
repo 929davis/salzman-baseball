@@ -44,6 +44,7 @@ export type DiagnosticResult = {
   fullClipEstimateSec: number | null
   runError: string | null
   previousRunUnfinished: boolean
+  who?: string
 }
 
 const f = (x: number | null | undefined, d = 0) => (x == null || !Number.isFinite(x) ? 'n/a' : x.toFixed(d))
@@ -53,6 +54,7 @@ const stats = (s: TimingStats | null) => (s ? `avg ${f(s.avg)} ms, median ${f(s.
 export function formatReport(r: DiagnosticResult): string {
   const lines = [
     'iPhone computer-vision test',
+    ...(r.who ? [`Name: ${r.who}`] : []),
     `Device: ${r.userAgent}`,
     `Screen: ${r.screen}; cores: ${f(r.cores)}; memory (GB, if the browser says): ${f(r.memoryGb)}`,
     '',

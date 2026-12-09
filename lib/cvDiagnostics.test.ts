@@ -47,6 +47,10 @@ describe('formatReport', () => {
     expect(t).toContain('about 25 s')
     expect(t).toContain('Load: OK')
   })
+  it('puts the name at the top when given, and leaves it out when not', () => {
+    expect(formatReport({ ...base, who: 'Jake' }).split('\n')[1]).toBe('Name: Jake')
+    expect(formatReport(base)).not.toContain('Name:')
+  })
   it('shows errors and an unfinished previous run clearly', () => {
     const t = formatReport({ ...base, loadError: 'boom', runError: 'seek timed out', previousRunUnfinished: true, clip: null })
     expect(t).toContain('LOAD ERROR: boom')

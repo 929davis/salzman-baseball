@@ -7,8 +7,9 @@ import {
   type DiagnosticResult,
 } from '@/lib/cvDiagnostics'
 
-// COACH-ONLY test page: does a pose model run on this iPhone, and how fast? It answers one question
-// before any athlete-facing computer vision gets built. Open it in Safari on the phone you care about.
+// Test page for any signed-in user (coach or athlete): does a pose model run on this iPhone, and how
+// fast? It answers one question before any athlete-facing computer vision gets built. Open it in Safari
+// on the phone you care about, then send the copied report to the coach.
 //
 // What it does: downloads the MediaPipe pose model (library + model file, a few MB, from jsDelivr and
 // Google's model storage), runs it on a few frames of a video you pick, and reports timings and any
@@ -76,15 +77,19 @@ export default function CvTestPage() {
     try { return typeof sessionStorage !== 'undefined' && !!sessionStorage.getItem(RUN_MARK) } catch { return false }
   })
   const [copied, setCopied] = useState('')
+  const [isCoach, setIsCoach] = useState(false)
+  const [who, setWho] = useState('')
 
-  // Coach only, same check as the other coach pages.
+  // Signed-in users only (coach or athlete); everyone else goes to the login page.
   useEffect(() => {
     const supabase = createClient()
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/auth/login'); return }
+      // Any signed-in user can run the test (athletes send their report to the coach). It reads nothing
+      // from the database and saves nothing; the sign-in only keeps it from being a public page.
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (profile?.role !== 'coach') { router.push('/pitcher'); return }
+      setIsCoach(profile?.role === 'coach')
       setAllowed(true)
     })()
   }, [router])
@@ -184,7 +189,7 @@ export default function CvTestPage() {
     inference: infStats,
     fullClipFrames: total,
     fullClipEstimateSec: infStats ? estimateFullClipSeconds(total, infStats.avg) : null,
-    runError, previousRunUnfinished: unfinished,
+    runError, previousRunUnfinished: unfinished, who: who.trim() || undefined,
   }
   const reportText = report ? formatReport(report) : ''
 
@@ -206,9 +211,12 @@ export default function CvTestPage() {
 
   return (
     <div style={{ fontFamily: 'system-ui,-apple-system,sans-serif', background: C.bg, minHeight: '100vh', color: C.text, maxWidth: 520, margin: '0 auto', padding: '16px 16px 48px' }}>
-      <button onClick={() => router.push('/coach')} style={{ background: 'transparent', border: 'none', color: C.textMuted, fontSize: 13, cursor: 'pointer', padding: 0, marginBottom: 10 }}>← Back to Coach Dashboard</button>
+      <button onClick={() => router.push(isCoach ? '/coach' : '/pitcher')} style={{ background: 'transparent', border: 'none', color: C.textMuted, fontSize: 13, cursor: 'pointer', padding: 0, marginBottom: 10 }}>← Back to {isCoach ? 'Coach Dashboard' : 'your dashboard'}</button>
       <h1 style={{ fontSize: 20, margin: '0 0 6px', color: C.white }}>iPhone video test</h1>
-      <p style={p}>Checks whether the phone can run body tracking on a video, and how fast. Open this in Safari on the iPhone you want to test. Your video stays on the phone. Nothing is saved.</p>
+      <p style={p}>Checks whether the phone can run body tracking on a video, and how fast. Open this in Safari on the iPhone you want to test. Your video stays on the phone. Nothing is saved. When it finishes, tap &quot;Copy report&quot; and text it to Coach.</p>
+      <label style={{ fontSize: 12, color: C.textMuted, display: 'block', marginBottom: 6 }} htmlFor="who">Your name (so Coach knows whose phone this is)</label>
+      <input id="who" value={who} onChange={e => setWho(e.target.value)} placeholder="e.g. Jake"
+        style={{ width: '100%', padding: 12, fontSize: 15, background: C.bg3, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, marginBottom: 14, boxSizing: 'border-box' }} />
 
       {unfinished && (
         <div style={{ ...card, borderColor: C.red, color: C.red, fontSize: 13 }}>
