@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo, Fragment } from 'react'
-import { parseSupersetLabel, displayOrder } from '@/lib/superset'
+import { parseSupersetLabel, splitSupersetLabel, displayOrder } from '@/lib/superset'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import PitchingIQTab from '@/app/components/PitchingIQTab'
@@ -932,10 +932,11 @@ export default function CoachDashboard(){
       // result message alone instead of requiring someone to read this source file.
       if(!currentDay){skipped.push(`No day set yet, ignored: "${line.slice(0,60)}"`);continue}
       if(parts.length<3){skipped.push(`Couldn't split into fields (found ${parts.length} using "|"): "${line.slice(0,60)}"`);continue}
-      const [catRaw,exName,prescription]=parts
-      // Optional 4th field: a superset label such as "A1" or "A2". Anything else in that slot is
-      // ignored, as it always was, so older pastes with extra text keep importing.
-      const ssLabel=parseSupersetLabel(parts[3])
+      const [catRaw,exNameRaw,prescription]=parts
+      // Superset label, either in an optional 4th field ("A1", "SS A1") or glued to the front of the
+      // name ("A1. Goblet Squat"). Anything else in the 4th slot is ignored, as it always was, so
+      // older pastes with extra text keep importing. The name is returned clean for the exact match.
+      const {name:exName,ss:ssLabel}=splitSupersetLabel(exNameRaw,parts[3])
       // Accept the old "Conditioning" header for backward compatibility with pasted text
       // from before the rename — every exercise that used to live there is Speed/Power now.
       const cat=catRaw==='Conditioning'?'Speed/Power':catRaw
@@ -1259,6 +1260,66 @@ export default function CoachDashboard(){
     setStructuredDays(updated);await saveProgram(updated,cellNotes)
   }
 
+  // Reorder helpers. Moves stay inside one day: an exercise can be reordered within its section or
+  // dropped into another section of the SAME day. Moving to another section drops its superset
+  // label (a superset only exists inside one section), the rest of the exercise is untouched.
+  const [drag,setDrag]=useState<{key:string,idx:number}|null>(null)
+  const [dragOverKey,setDragOverKey]=useState<string|null>(null)
+  const dayOfKey=(k:string)=>k.split('___')[0]
+  // Set on the next tick: changing the page inside the dragstart event itself makes some browsers cancel the drag.
+  const startDrag=(key:string,idx:number)=>{setTimeout(()=>setDrag({key,idx}),0)}
+  const dragDay=()=>drag?dayOfKey(drag.key):null
+  const endDrag=()=>{setDrag(null);setDragOverKey(null)}
+  const takeDrag=()=>{const s=drag;setDrag(null);setDragOverKey(null);return s}
+  const moveExercise=async(fromKey:string,fromIdx:number,toKey:string,toIdx:number)=>{
+    if (!isCurrentWeek) return
+    if (dayOfKey(fromKey)!==dayOfKey(toKey)) return
+    const src=[...(structuredDays[fromKey]||[])]
+    const item=src[fromIdx]
+    if (!item) return
+    const next={...structuredDays}
+    if (fromKey===toKey){
+      src.splice(fromIdx,1)
+      const insertAt=Math.max(0,Math.min(src.length,fromIdx<toIdx?toIdx-1:toIdx))
+      if (insertAt===fromIdx) return
+      src.splice(insertAt,0,item)
+      next[fromKey]=src
+    } else {
+      src.splice(fromIdx,1)
+      const dest=[...(structuredDays[toKey]||[])]
+      const {ss:_dropped,...rest}=item
+      void _dropped
+      dest.splice(Math.max(0,Math.min(dest.length,toIdx)),0,rest)
+      next[fromKey]=src
+      next[toKey]=dest
+    }
+    setStructuredDays(next)
+    await saveProgram(next,cellNotes)
+  }
+  // Up/down arrow: step one place through the order the coach SEES (supersets shown together).
+  // Two exercises in the same superset swap their A1/A2 labels instead of their list positions.
+  const nudgeExercise=async(key:string,rawIdx:number,dir:-1|1)=>{
+    if (!isCurrentWeek) return
+    const list=[...(structuredDays[key]||[])]
+    const order=displayOrder<{ss?:string|null}>(list)
+    const p=order.findIndex(e=>e.idx===rawIdx)
+    const q=p+dir
+    if (p<0||q<0||q>=order.length) return
+    const a=order[p],b=order[q]
+    if (a.group&&a.group===b.group){
+      const tmp=list[a.idx].ss
+      list[a.idx]={...list[a.idx],ss:list[b.idx].ss}
+      list[b.idx]={...list[b.idx],ss:tmp}
+    } else {
+      const tmp=list[a.idx]
+      list[a.idx]=list[b.idx]
+      list[b.idx]=tmp
+    }
+    const next={...structuredDays,[key]:list}
+    setStructuredDays(next)
+    await saveProgram(next,cellNotes)
+  }
+
   const clearWeek=async()=>{
     if (!program)return
     if (!isCurrentWeek){alert('This is a past week — read-only. Jump to the current week to make changes.');return}
@@ -1359,7 +1420,7 @@ ${exerciseLibraryBlock||'No exercises available.'}
 TRAINING PRINCIPLES (${bundle.sections.length} section(s), ~${bundle.totalChars.toLocaleString()} chars):
 ${principlesBlock||'No principles sections yet.'}
 
-Write next week's program by day and category (Pre-Throwing, Throwing, Post-Throwing, Speed/Power, Main Exercises, Accessory, Recovery), using only exercise names from the EXERCISE LIBRARY above. Format lifting lines as "Exercise Name SxR @ RPE X" (a percentage instead only when a real 1RM is on file). Format throwing lines as "Exercise Name SxR @ I-level" (e.g. "@ I2"). Format speed-limited/ballistic Speed-Power lines (jumps, throws) as "Exercise Name SxR @ X%" using the bodyweight-percentage load bands from the load-by-exercise-class table. Do not repeat the same primary exercise in the same slot two weeks running unless you are progressing its load or intent — compare against last week's program above. If you move which day carries which session type away from the relevant week template (e.g. moving which days are high-CNS or which days carry throwing), say why in a coach note — don't rearrange it silently.`
+Write next week's program by day and category (Pre-Throwing, Throwing, Post-Throwing, Speed/Power, Main Exercises, Accessory, Recovery), using only exercise names from the EXERCISE LIBRARY above. Format lifting lines as "Exercise Name SxR @ RPE X" (a percentage instead only when a real 1RM is on file). Format throwing lines as "Exercise Name SxR @ I-level" (e.g. "@ I2"). Format speed-limited/ballistic Speed-Power lines (jumps, throws) as "Exercise Name SxR @ X%" using the bodyweight-percentage load bands from the load-by-exercise-class table. When two or more exercises are done back to back as a superset, write each as its own line and add a fourth field with a letter and a number: the same letter for every exercise in the superset, numbered in the order they are done, e.g. "Main Exercises | Goblet Squat | 3x8 @ RPE 7 | A1" followed by "Main Exercises | Band Pull-Apart | 3x15 | A2". Keep a superset's exercises in the same day and category. Exercises that are not in a superset get no fourth field. Do not repeat the same primary exercise in the same slot two weeks running unless you are progressing its load or intent — compare against last week's program above. If you move which day carries which session type away from the relevant week template (e.g. moving which days are high-CNS or which days carry throwing), say why in a coach note — don't rearrange it silently.`
     navigator.clipboard.writeText(prompt).catch(()=>{})
     window.open('https://claude.ai','_blank')
     alert('Prompt copied! Paste into Claude.')
@@ -1845,13 +1906,23 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                             const note=cellNotes[key]||''
                             const isExpanded=expandedCell===key
                             return(
-                              <div key={day} style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:6,padding:6,minHeight:60}}>
-                                {displayOrder<any>(exercises).map(({item:ex,idx:i,label:ssLabel,group:ssGroup,groupStart:ssStart})=>{
+                              <div key={day}
+                                onDragOver={e=>{if(isCurrentWeek&&dragDay()===day){e.preventDefault();if(dragOverKey!==key)setDragOverKey(key)}}}
+                                onDragLeave={()=>{if(dragOverKey===key)setDragOverKey(null)}}
+                                onDrop={e=>{e.preventDefault();const s=takeDrag();if(s)moveExercise(s.key,s.idx,key,exercises.length)}}
+                                style={{background:C.bg2,border:`1px solid ${dragOverKey===key?C.gold:C.border}`,borderRadius:6,padding:6,minHeight:60}}>
+                                {displayOrder<any>(exercises).map(({item:ex,idx:i,label:ssLabel,group:ssGroup,groupStart:ssStart},pos,arr)=>{
                                   const prescription=formatPrescriptionPlain(ex)
                                   return (
                                   <Fragment key={i}>
                                   {ssStart&&<div style={{fontSize:8,fontWeight:700,letterSpacing:'0.6px',color:C.gold,textTransform:'uppercase' as const,margin:'4px 0 2px 2px'}}>Superset {ssGroup}</div>}
-                                  <div style={{background:cat.bg,borderLeft:`3px solid ${ssGroup?C.gold:cat.color}`,borderRadius:4,padding:'4px 6px',marginBottom:3,display:'flex',alignItems:'flex-start',gap:5}}>
+                                  <div
+                                    draggable={isCurrentWeek}
+                                    onDragStart={e=>{startDrag(key,i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}}
+                                    onDragEnd={()=>endDrag()}
+                                    onDragOver={e=>{if(isCurrentWeek&&dragDay()===day){e.preventDefault()}}}
+                                    onDrop={e=>{e.preventDefault();e.stopPropagation();const s=takeDrag();if(s)moveExercise(s.key,s.idx,key,i)}}
+                                    style={{background:cat.bg,borderLeft:`3px solid ${ssGroup?C.gold:cat.color}`,borderRadius:4,padding:'4px 6px',marginBottom:3,display:'flex',alignItems:'flex-start',gap:5,cursor:isCurrentWeek?'grab':'default'}}>
                                     <div style={{flex:1,minWidth:0}}>
                                       <div style={{display:'flex',alignItems:'center',gap:4,marginBottom:1}}>
                                         {ssLabel&&<span style={{fontSize:9,fontWeight:800,color:C.gold,flexShrink:0}}>{ssLabel}</span>}
@@ -1865,6 +1936,12 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                                       {ex.notes&&<div style={{fontSize:9,color:C.textDim,fontStyle:'italic',marginTop:1}}>{ex.notes}</div>}
                                       {exerciseVideos[ex.id]&&<a href={exerciseVideos[ex.id]} target="_blank" rel="noopener noreferrer" style={{fontSize:9,color:C.blue,display:'block',marginTop:2}}>Video</a>}
                                     </div>
+                                    {isCurrentWeek&&(
+                                      <span style={{display:'flex',flexDirection:'column',flexShrink:0,lineHeight:1}}>
+                                        <button disabled={pos===0} onClick={()=>nudgeExercise(key,i,-1)} aria-label="Move up" style={{background:'transparent',border:'none',color:pos===0?C.textDim:C.textMuted,cursor:pos===0?'default':'pointer',fontSize:9,padding:'0 3px',lineHeight:1}}>▲</button>
+                                        <button disabled={pos===arr.length-1} onClick={()=>nudgeExercise(key,i,1)} aria-label="Move down" style={{background:'transparent',border:'none',color:pos===arr.length-1?C.textDim:C.textMuted,cursor:pos===arr.length-1?'default':'pointer',fontSize:9,padding:'0 3px',lineHeight:1}}>▼</button>
+                                      </span>
+                                    )}
                                     {isCurrentWeek&&<button onClick={()=>openPicker(day,cat.key,{idx:i,ex})} style={{background:'transparent',border:'none',color:C.gold,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>edit</button>}
                                     {isCurrentWeek&&<button onClick={()=>setCopyModal({ex,fromKey:key})} style={{background:'transparent',border:'none',color:C.blue,cursor:'pointer',fontSize:9,padding:'0 2px',lineHeight:1,flexShrink:0}}>copy</button>}
                                     {isCurrentWeek&&<button onClick={()=>removeExercise(key,i)} style={{background:'transparent',border:'none',color:C.textDim,cursor:'pointer',fontSize:11,padding:'0 2px',lineHeight:1,flexShrink:0}}>x</button>}
@@ -2292,7 +2369,7 @@ Trap Bar Jump | Main Exercises | Squat | High | Explosive jump holding empty tra
       <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.7)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={()=>setImportModal(false)}>
         <div style={{background:'#1a1a2e',border:'1px solid rgba(255,255,255,0.1)',borderRadius:12,padding:24,width:480,maxWidth:'90vw'}} onClick={e=>e.stopPropagation()}>
           <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:4}}>Import Program</div>
-          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Paste program text in the format:<br/><span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>MONDAY | Category | Exercise Name | Sets x Reps @ Load%</span></div>
+          <div style={{fontSize:12,color:'#888',marginBottom:12}}>Paste program text in the format:<br/><span style={{color:'#58a6ff',fontFamily:'monospace',fontSize:11}}>MONDAY | Category | Exercise Name | Sets x Reps @ Load%</span><br/><span style={{fontSize:11,color:'#7d8590'}}>Supersets: add a last field, A1 then A2 (B1, B2 for the next pair). Or write A1. in front of the name.</span></div>
           <textarea
             style={{width:'100%',height:220,background:'#0d0d1a',border:'1px solid rgba(255,255,255,0.1)',borderRadius:8,padding:'10px 12px',fontSize:12,color:'#fff',outline:'none',resize:'vertical' as const,boxSizing:'border-box' as const,fontFamily:'monospace'}}
             placeholder={`MONDAY

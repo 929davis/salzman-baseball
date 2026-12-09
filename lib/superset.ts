@@ -3,12 +3,29 @@
 // The label is stored on the program item as `ss`, so no database change is needed (programs
 // are saved as JSON). Used by the import (parse), the week copy (serialize), and both pages.
 
-// Accepts "A1", "a1", "A-1", "A 1"; returns "A1" or null when it is not a superset label.
+// Accepts "A1", "a1", "A-1", "A 1", and the same with a "SS" or "Superset" in front ("SS A1",
+// "Superset: A1"); returns "A1" or null when it is not a superset label.
 export function parseSupersetLabel(raw: string | null | undefined): string | null {
   if (!raw) return null
-  const m = raw.trim().match(/^([A-Za-z])\s*-?\s*(\d{1,2})$/)
+  const m = raw.trim().match(/^(?:(?:ss|superset)\s*[:\-]?\s*)?([A-Za-z])\s*-?\s*(\d{1,2})$/i)
   if (!m) return null
   return `${m[1].toUpperCase()}${parseInt(m[2], 10)}`
+}
+
+// Claude can write the label in two places: the optional 4th field of a line
+// ("Main Exercises | Goblet Squat | 3x8 @ RPE 7 | A1"), or glued to the front of the exercise name
+// ("A1. Goblet Squat", "A1: Goblet Squat", "A1) Goblet Squat"). Returns the clean exercise name
+// and the label, so the name can still be matched against the library exactly. The 4th field wins
+// if both are present. A delimiter is required after the label, so a real name is never mistaken
+// for one.
+export function splitSupersetLabel(exName: string, fourthField?: string | null): { name: string; ss: string | null } {
+  const fromField = parseSupersetLabel(fourthField)
+  const m = exName.trim().match(/^([A-Za-z]\s*-?\s*\d{1,2})\s*[.:)–-]\s*(.+)$/)
+  if (m) {
+    const fromName = parseSupersetLabel(m[1])
+    if (fromName) return { name: m[2].trim(), ss: fromField ?? fromName }
+  }
+  return { name: exName.trim(), ss: fromField }
 }
 
 const letterOf = (label: string | null | undefined) => (parseSupersetLabel(label) ?? '').charAt(0)

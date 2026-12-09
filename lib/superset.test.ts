@@ -1,5 +1,29 @@
 import { describe, it, expect } from 'vitest'
-import { parseSupersetLabel, displayOrder, supersetInstruction } from './superset'
+import { parseSupersetLabel, splitSupersetLabel, displayOrder, supersetInstruction } from './superset'
+
+describe('splitSupersetLabel (what Claude might write)', () => {
+  it('reads the 4th field, including "SS A1" and "Superset: A1"', () => {
+    expect(splitSupersetLabel('Goblet Squat', 'A1')).toEqual({ name: 'Goblet Squat', ss: 'A1' })
+    expect(splitSupersetLabel('Goblet Squat', 'SS A2')).toEqual({ name: 'Goblet Squat', ss: 'A2' })
+    expect(splitSupersetLabel('Goblet Squat', 'Superset: B1')).toEqual({ name: 'Goblet Squat', ss: 'B1' })
+  })
+  it('reads a label glued to the front of the name', () => {
+    expect(splitSupersetLabel('A1. Goblet Squat')).toEqual({ name: 'Goblet Squat', ss: 'A1' })
+    expect(splitSupersetLabel('B2: Face Pull')).toEqual({ name: 'Face Pull', ss: 'B2' })
+    expect(splitSupersetLabel('a1) Band Pull-Apart')).toEqual({ name: 'Band Pull-Apart', ss: 'A1' })
+  })
+  it('never mistakes a real exercise name for a label', () => {
+    for (const n of ['A-March', 'A-Skip', '90/90 Hip Transitions', '4 oz Ball Throw', 'A Frame Row']) {
+      expect(splitSupersetLabel(n)).toEqual({ name: n, ss: null })
+    }
+  })
+  it('ignores a 4th field that is not a label (old pastes with extra text)', () => {
+    expect(splitSupersetLabel('Plank', 'hold 30 sec')).toEqual({ name: 'Plank', ss: null })
+  })
+  it('prefers the 4th field when both are given', () => {
+    expect(splitSupersetLabel('A2. Plank', 'B1')).toEqual({ name: 'Plank', ss: 'B1' })
+  })
+})
 
 describe('parseSupersetLabel', () => {
   it('accepts A1 and common variants', () => {
