@@ -1,3 +1,5 @@
+import { jumpHeightInFromFlight } from './cmj'
+
 // Repeated Hop Test -- same measurement philosophy as the CMJ module (lib/cmj.ts): coach or
 // athlete scrubs video and enters timestamps by hand, no pose-tracking/force-plate involved.
 // Protocol: standing jump into a series of repeated hops, landing back on the same spot each
@@ -49,7 +51,7 @@ export function calcHopMetrics(hops:HopEntry[]):HopMetrics[]{
     const groundContactSec=h.takeoffTime-h.landingTime
     const next=hops[i+1]
     const flightSec=next?next.landingTime-h.takeoffTime:undefined
-    const flightTimeJumpHeightIn=flightSec!=null?(9.81*flightSec*flightSec)/8*39.3701:undefined
+    const flightTimeJumpHeightIn=flightSec!=null?jumpHeightInFromFlight(flightSec):undefined
     const rsi=flightSec!=null?flightSec/groundContactSec:undefined
     return {groundContactSec,flightSec,flightTimeJumpHeightIn,rsi,limb:h.limb}
   })

@@ -1,5 +1,30 @@
 import {describe,it,expect} from 'vitest'
-import {validateCMJTimestamps,calcCMJFn} from './cmj'
+import {validateCMJTimestamps,calcCMJFn,calcJumpHeight,jumpHeightInFromFlight,jumpHeightMFromFlight} from './cmj'
+import {calcHopMetrics} from './hopTest'
+
+// The jump-height formula used to be written out by hand in six places. These tests pin every
+// caller to the literal original expression, so consolidating it could not change any result.
+describe('jump height from flight time (one shared formula)',()=>{
+  const original=(ft:number)=>(9.81*ft*ft)/8*39.3701
+  it('matches the original expression for a range of flight times',()=>{
+    for(const ft of [0.2,0.35,0.5,0.62,0.8]){
+      expect(jumpHeightInFromFlight(ft)).toBe(original(ft))
+      expect(calcJumpHeight(1,1+ft)).toBeCloseTo(original(ft),10)
+    }
+  })
+  it('gives about 12.07 in for a half-second flight',()=>{
+    expect(jumpHeightInFromFlight(0.5)).toBeCloseTo(12.069,2)
+    expect(jumpHeightMFromFlight(0.5)).toBeCloseTo(0.30656,4)
+  })
+  it('CMJ result uses the same height',()=>{
+    const r=calcCMJFn({startTime:0,takeoffTime:0.5,landingTime:1.0,massKg:80})
+    expect(r.jumpHeightIn).toBeCloseTo(original(0.5),10)
+  })
+  it('hop test uses the same height',()=>{
+    const m=calcHopMetrics([{landingTime:0,takeoffTime:0.2},{landingTime:0.7,takeoffTime:0.9}])
+    expect(m[0].flightTimeJumpHeightIn).toBeCloseTo(original(0.5),10)
+  })
+})
 
 describe('validateCMJTimestamps',()=>{
   it('accepts all 6 timestamps in correct order',()=>{

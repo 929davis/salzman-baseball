@@ -10,10 +10,15 @@ export const parseTime=(s:string):number=>{
   return parseFloat(t)
 }
 
-export const calcJumpHeight=(takeoff:number,landing:number)=>{
-  const ft=landing-takeoff
-  return (9.81*ft*ft)/8*39.3701
-}
+// The one place the flight-time jump-height formula lives: h = g * t^2 / 8, where t is the real
+// time in the air in seconds (not video time -- divide slow-motion clips by their factor first).
+// Everything that turns a flight time into a jump height (CMJ, hop test, plyo push-up) calls these.
+export const GRAVITY_M_S2=9.81
+export const INCHES_PER_METER=39.3701
+export const jumpHeightMFromFlight=(flightSec:number)=>(GRAVITY_M_S2*flightSec*flightSec)/8
+export const jumpHeightInFromFlight=(flightSec:number)=>jumpHeightMFromFlight(flightSec)*INCHES_PER_METER
+
+export const calcJumpHeight=(takeoff:number,landing:number)=>jumpHeightInFromFlight(landing-takeoff)
 
 // --- This is a CEILING estimate, not an average prediction ---
 // Earlier versions of this formula were a mean regression (ordinary least squares): by
@@ -88,9 +93,9 @@ export function validateCMJTimestamps(t:CMJPhaseTimestamps):string|null{
 export const calcCMJFn=({startTime,bottomTime,takeoffTime,landingTime,stabilizationTime,uprightTime,massKg}:CMJPhaseTimestamps&{massKg:number})=>{
   const ft=landingTime-takeoffTime
   const ttt=takeoffTime-startTime
-  const jh=(9.81*ft*ft)/8
+  const jh=jumpHeightMFromFlight(ft)
   const jhc=jh*100
-  const jhi=jh*39.3701
+  const jhi=jh*INCHES_PER_METER
   const rsi=jh/ttt
   const pp=(60.7*jhc)+(45.3*massKg)-2055
   const ppkg=pp/massKg

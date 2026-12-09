@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { jumpHeightInFromFlight } from '@/lib/cmj'
 import { validateHopSequence, calcHopMetrics, summarizeHopTest, type HopEntry } from '@/lib/hopTest'
 import { validatePlyoPushupSequence, calcPlyoPushupMetrics, summarizePlyoPushupTest, type PlyoPushupInput } from '@/lib/plyoPushup'
 
@@ -110,7 +111,7 @@ export default function RepVideoTool(props: Props) {
         out.push({ from: L, to: T, role: 'contact', sec: real(T - L, slowMo) })
         if (nextL != null) {
           const f = real(nextL - T, slowMo)
-          out.push({ from: T, to: nextL, role: 'flight', sec: f, heightIn: (9.81 * f * f) / 8 * 39.3701 })
+          out.push({ from: T, to: nextL, role: 'flight', sec: f, heightIn: jumpHeightInFromFlight(f) })
         }
       }
     } else {
@@ -127,7 +128,7 @@ export default function RepVideoTool(props: Props) {
         }
         if (Nx != null) {
           const f = real(Nx - Lv, slowMo)
-          out.push({ from: Lv, to: Nx, role: 'flight', sec: f, heightIn: (9.81 * f * f) / 8 * 39.3701 })
+          out.push({ from: Lv, to: Nx, role: 'flight', sec: f, heightIn: jumpHeightInFromFlight(f) })
         }
       }
     }

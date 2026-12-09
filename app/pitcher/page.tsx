@@ -13,7 +13,7 @@ import PitchMechanics2D from '@/app/components/PitchMechanics2D'
 import JumpVideoTool, { type CmjFormTimes } from '@/app/components/JumpVideoTool'
 import TestVideoLink from '@/app/components/TestVideoLink'
 import { useTestVideos } from '@/lib/testVideos'
-import { parseTime, calcCMJFn, classifyCMJ, validateCMJTimestamps } from '@/lib/cmj'
+import { parseTime, calcCMJFn, classifyCMJ, validateCMJTimestamps, jumpHeightInFromFlight } from '@/lib/cmj'
 import { CATEGORY_ORDER, CATEGORY_COLORS } from '@/lib/exerciseCategories'
 import { intentLabel } from '@/lib/plainLanguage'
 import {
@@ -448,7 +448,7 @@ export default function PitcherDashboard(){
           const targetLbs = (heightIn&&somatotype)?heightIn*SOMATOTYPE_WEIGHT_MULTIPLIER[somatotype]:null
           const floorLbs = heightIn?heightIn*SOMATOTYPE_WEIGHT_MULTIPLIER.ectomorph:null
           const deltaLbs = (targetLbs!=null&&bodyweightLbs!=null)?bodyweightLbs-targetLbs:null
-          const plyoFlightProxyIn = latestPlyo?.avg_flight_sec!=null?(9.81*latestPlyo.avg_flight_sec**2)/8*39.3701:null
+          const plyoFlightProxyIn = latestPlyo?.avg_flight_sec!=null?jumpHeightInFromFlight(latestPlyo.avg_flight_sec):null
 
           const benchRow=(key:string,value:number|null|undefined)=>{
             const def=BENCHMARKS.find(b=>b.key===key)!
