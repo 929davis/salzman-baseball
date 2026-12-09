@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import PitchingIQTab from '@/app/components/PitchingIQTab'
 import AthleticBenchmarks, { RecommendedWorkList } from '@/app/components/AthleticBenchmarks'
+import TestCards, { BackToBenchmarks, type TestKey } from '@/app/components/TestCards'
 import HopTestPanel from '@/app/components/HopTestPanel'
 import PlyoPushupPanel from '@/app/components/PlyoPushupPanel'
 import PitchMechanics2D from '@/app/components/PitchMechanics2D'
@@ -529,7 +530,11 @@ export default function CoachDashboard(){
   const [throwEntries, setThrowEntries] = useState<any[]>([])
   const [showThrowEntries,setShowThrowEntries]=useState(false)
   const [newThrowEntry,setNewThrowEntry]=useState({label:'',weekly_count:'',surface:'',effort_tier:''})
-  const [tab,setTab]=useState('overview')
+  // The 'benchmarks' tab is the combined Tests & Benchmarks landing view. testView is which test's tool is
+  // open inside it (null = the landing view with the test cards and benchmark list).
+  const [tab,setTab]=useState('benchmarks')
+  const [testView,setTestView]=useState<TestKey|null>(null)
+  const [plyoResults,setPlyoResults]=useState<{avg_flight_sec:number|null,test_date:string}[]>([])
   const [view,setView]=useState('roster')
   const [loading,setLoading]=useState(true)
   const [program,setProgram]=useState<any>(null)
@@ -708,7 +713,7 @@ export default function CoachDashboard(){
   }
 
   const selectPitcher=async(p:any)=>{
-    setSelected(p);setTab('overview');setView('roster')
+    setSelected(p);setTab('benchmarks');setTestView(null);setView('roster')
     setEditingProfile(false);setProfileSaveError('')
     setProfileForm({
       height_in:p.height_in?.toString()||'',weight_lbs:p.weight_lbs?.toString()||'',somatotype:p.somatotype||'',isa_classification:p.isa_classification||'',
@@ -720,7 +725,7 @@ export default function CoachDashboard(){
       upper_leg_in:p.upper_leg_in?.toString()||'',lower_leg_in:p.lower_leg_in?.toString()||'',
       shoulder_width_in:p.shoulder_width_in?.toString()||'',trunk_length_in:p.trunk_length_in?.toString()||'',
     })
-    const [logsRes,cmjRes,,throwRes,hopRes,benchRes,screenRes]=await Promise.all([
+    const [logsRes,cmjRes,,throwRes,hopRes,benchRes,screenRes,plyoRes]=await Promise.all([
       supabase.from('session_logs').select('*').eq('pitcher_id',p.id).order('log_date',{ascending:false}),
       supabase.from('cmj_results').select('*').eq('pitcher_id',p.id).order('test_date',{ascending:false}),
       loadProgramForWeek(p.id,currentWeekOf()),
@@ -728,7 +733,9 @@ export default function CoachDashboard(){
       supabase.from('hop_test_results').select('*').eq('pitcher_id',p.id).order('test_date',{ascending:false}),
       supabase.from('athletic_benchmarks').select('*').eq('pitcher_id',p.id).order('test_date',{ascending:false}).limit(1).maybeSingle(),
       supabase.from('mobility_screens').select('*').eq('pitcher_id',p.id).order('test_date',{ascending:false}).limit(1).maybeSingle(),
+      supabase.from('plyo_pushup_assessments').select('*').eq('pitcher_id',p.id).order('test_date',{ascending:false}),
     ])
+    setPlyoResults(plyoRes.data||[])
     setLogs(logsRes.data||[])
     setCmjResults(cmjRes.data||[])
     setThrowEntries(throwRes.data||[])
@@ -1703,13 +1710,14 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               <ProgressOverview pitcherId={selected.id} mode="coach"/>
 
               <div style={{display:'flex',gap:6,marginBottom:16,flexWrap:'wrap' as const}}>
-                {['overview','logs','program','iq','benchmarks','mechanics','Bar speed tool','Sprint tool'].map(t=>(
-                  <button key={t} style={S.tab(tab===t)} onClick={()=>setTab(t)}>{t}</button>
+                {['benchmarks','logs','program','iq','mechanics','Bar speed tool','Sprint tool'].map(t=>(
+                  <button key={t} style={S.tab(tab===t)} onClick={()=>{setTab(t);if(t==='benchmarks')setTestView(null)}}>{t==='benchmarks'?'tests & benchmarks':t}</button>
                 ))}
               </div>
 
-              {tab==='overview'&&(
+              {tab==='benchmarks'&&testView==='cmj'&&(
                 <div>
+                  <BackToBenchmarks onClick={()=>setTestView(null)}/>
                   <div style={{display:'inline-block',background:C.bg3,border:`1px solid ${C.border}`,borderRadius:8,padding:'12px 14px',marginBottom:12}}>
                     <div style={{fontSize:10,color:C.textMuted,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:4}}>CMJ Tests</div>
                     <div style={{fontSize:22,fontWeight:700,color:C.white}}>{cmjResults.length}</div>
@@ -1796,13 +1804,22 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                     </div>
                   )}
 
-                  {/* Hop Test — moved up from its own top-level tab, alongside CMJ */}
-                  <div style={{...S.card,marginBottom:12}}>
+                </div>
+              )}
+
+              {tab==='benchmarks'&&testView==='hop'&&(
+                <div>
+                  <BackToBenchmarks onClick={()=>setTestView(null)}/>
+                  <div style={S.card}>
                     <div style={{fontSize:11,color:C.textMuted,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:12}}>Hop Test</div>
                     <HopTestPanel pitcherId={selected.id}/>
                   </div>
+                </div>
+              )}
 
-                  {/* Plyo Push-Up — moved up from its own top-level tab, alongside CMJ */}
+              {tab==='benchmarks'&&testView==='pushup'&&(
+                <div>
+                  <BackToBenchmarks onClick={()=>setTestView(null)}/>
                   <div style={S.card}>
                     <div style={{fontSize:11,color:C.textMuted,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:12}}>Plyo Push-Up</div>
                     <PlyoPushupPanel pitcherId={selected.id}/>
@@ -1972,8 +1989,21 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                 <div style={{padding:4}}><PitchingIQTab/></div>
               )}
 
-              {tab==='benchmarks'&&(
-                <div style={{padding:4}}><AthleticBenchmarks pitcherId={selected.id} getRecommendation={getRecommendation} cmjResults={cmjResults} hopResults={hopResults} showCorrelations/></div>
+              {tab==='benchmarks'&&testView===null&&(
+                <div style={{padding:4}}>
+                  <TestCards onOpen={k=>setTestView(k)} items={[
+                    {key:'cmj',title:'CMJ',blurb:'Squat down, then jump as high as possible.',
+                      latest:cmjResults[0]?.jump_height_in!=null?`${cmjResults[0].jump_height_in.toFixed(1)} in jump height`:null,
+                      latestDate:cmjResults[0]?.test_date??null,count:cmjResults.length},
+                    {key:'hop',title:'Hop Test',blurb:'Repeated hops in place, landing on the same spot.',
+                      latest:hopResults[0]?.avg_rsi!=null?`Average RSI ${hopResults[0].avg_rsi.toFixed(2)}`:null,
+                      latestDate:hopResults[0]?.test_date??null,count:hopResults.length},
+                    {key:'pushup',title:'Plyo Push-Up',blurb:'Push-ups explosive enough to leave the ground.',
+                      latest:plyoResults[0]?.avg_flight_sec!=null?`${Math.round(plyoResults[0].avg_flight_sec*1000)} ms average flight`:null,
+                      latestDate:plyoResults[0]?.test_date??null,count:plyoResults.length},
+                  ]}/>
+                  <AthleticBenchmarks pitcherId={selected.id} getRecommendation={getRecommendation} cmjResults={cmjResults} hopResults={hopResults} showCorrelations/>
+                </div>
               )}
 
               {tab==='mechanics'&&(
