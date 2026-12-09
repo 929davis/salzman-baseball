@@ -192,6 +192,10 @@ export default function PitcherDashboard(){
       if (!prof){router.push('/auth/login');return}
       if (prof.role==='coach'){router.push('/coach');return}
       setProfile(prof)
+      // Record that this athlete opened their dashboard (feeds the coach's "Last login" view).
+      // Best effort: if sql/athlete_last_seen.sql has not been run yet this just fails quietly and
+      // nothing else on the page is affected.
+      supabase.from('athlete_last_seen').upsert({pitcher_id:prof.id,last_seen_at:new Date().toISOString()}).then(()=>{},()=>{})
       const sevenDaysAgo=new Date(Date.now()-7*24*60*60*1000).toISOString().split('T')[0]
       const [progRes,logsRes,cmjRes,foodRes,fuelRes,weekFuelRes,videosRes,hopRes,plyoRes]=await Promise.all([
         supabase.from('programs').select('*').eq('pitcher_id',prof.id).order('week_of',{ascending:false}).limit(1),

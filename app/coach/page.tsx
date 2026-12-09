@@ -18,7 +18,6 @@ import { useTestVideos } from '@/lib/testVideos'
 import { restDaysRequired, daysUntilClearToThrow } from '@/lib/pitchSmart'
 import { bundleAllPrinciples, formatPrinciplesForPrompt, summarizePrinciples, type PrinciplesSection } from '@/lib/principlesSections'
 import { checkDeprecated, checkEquipmentTier, checkGateRequirement, checkThrowingIntent, checkCNSAdjacency, computeAthleteConstraints, renderAthleteConstraintsBlock, type EngineAthleteState, type EngineExercise, type EngineSlot } from '@/lib/engine'
-import PrinciplesSectionsEditor from '@/app/components/PrinciplesSectionsEditor'
 import { parseTime, calcCMJFn, classifyCMJ, validateCMJTimestamps } from '@/lib/cmj'
 import { CATEGORY_ORDER, CATEGORY_COLORS } from '@/lib/exerciseCategories'
 import { currentWeekOf, addWeeks } from '@/lib/weekUtils'
@@ -521,6 +520,10 @@ export default function CoachDashboard(){
   const [user,setUser]=useState<any>(null)
   const [pitchers,setPitchers]=useState<any[]>([])
   const [lastLogDates,setLastLogDates]=useState<Record<string,string|null>>({})
+  // When each athlete last opened their dashboard (athlete_last_seen, see sql/athlete_last_seen.sql).
+  // lastSeenTracked is false when that table doesn't exist yet, so the screen can say so plainly.
+  const [lastSeen,setLastSeen]=useState<Record<string,string>>({})
+  const [lastSeenTracked,setLastSeenTracked]=useState(true)
   const [selected,setSelected]=useState<any>(null)
   const [throwEntries, setThrowEntries] = useState<any[]>([])
   const [showThrowEntries,setShowThrowEntries]=useState(false)
@@ -637,6 +640,13 @@ export default function CoachDashboard(){
         const lastLog:Record<string,string|null>={}
         allLogs.forEach((l:any)=>{lastLog[l.pitcher_id]=l.log_date})
         setLastLogDates(lastLog)
+      }
+      const {data:seenRows,error:seenErr}=await supabase.from('athlete_last_seen').select('pitcher_id,last_seen_at')
+      if (seenErr){setLastSeenTracked(false)}
+      else{
+        const seen:Record<string,string>={}
+        ;(seenRows||[]).forEach((r:any)=>{seen[r.pitcher_id]=r.last_seen_at})
+        setLastSeen(seen)
       }
       const {data:pr}=await supabase.from('principles').select('*').maybeSingle()
       if (pr){setPrinciples(pr.content)}
@@ -1423,13 +1433,11 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
           </div>
         </div>
         <div style={{display:'flex',gap:8,alignItems:'center'}}>
-          {['roster','adherence','library','principles'].map(v=>(
-            <button key={v} onClick={()=>{setView(v);setSelected(null)}} style={{...S.btn(),background:view===v?C.goldBg:'transparent',color:view===v?C.gold:C.textMuted,border:`1px solid ${view===v?C.goldDim:'transparent'}`,fontSize:11,padding:'5px 12px'}}>{v.toUpperCase()}</button>
+          {/* The view key stays 'adherence' (it is only a state value); the button shows "LAST LOGIN". */}
+          {['roster','adherence','library'].map(v=>(
+            <button key={v} onClick={()=>{setView(v);setSelected(null)}} style={{...S.btn(),background:view===v?C.goldBg:'transparent',color:view===v?C.gold:C.textMuted,border:`1px solid ${view===v?C.goldDim:'transparent'}`,fontSize:11,padding:'5px 12px'}}>{(v==='adherence'?'last login':v).toUpperCase()}</button>
           ))}
-          <button onClick={()=>router.push('/anatomy')} style={{...S.btn(),background:'transparent',color:C.textMuted,border:'1px solid transparent',fontSize:11,padding:'5px 12px'}}>ANATOMY</button>
           <button onClick={()=>router.push('/social')} style={{...S.btn(),background:'transparent',color:C.textMuted,border:'1px solid transparent',fontSize:11,padding:'5px 12px'}}>SOCIAL</button>
-          {/* /articles is the public, unauthenticated site -- opened in a new tab so it doesn't navigate away from (and drop state on) this dashboard. */}
-          <a href="/articles" target="_blank" rel="noopener noreferrer" style={{...S.btn(),background:'transparent',color:C.textMuted,border:'1px solid transparent',fontSize:11,padding:'5px 12px',textDecoration:'none',display:'inline-block'}}>PUBLIC SITE</a>
           <button onClick={signOut} style={{...S.btn(),fontSize:11,padding:'5px 12px',color:C.textMuted}}>Sign Out</button>
         </div>
       </header>
@@ -1907,30 +1915,52 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               const diffMs=Date.now()-new Date(dateStr+'T00:00:00').getTime()
               return Math.floor(diffMs/(1000*60*60*24))
             }
+            // Whole calendar days since the athlete last opened their dashboard (local time).
+            const daysSinceSeen=(iso:string|null|undefined)=>{
+              if(!iso) return null
+              const d=new Date(iso)
+              if(isNaN(d.getTime())) return null
+              const startOf=(x:Date)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime()
+              return Math.round((startOf(new Date())-startOf(d))/(1000*60*60*24))
+            }
             const rows=pitchers.map(p=>{
+              const seenIso=lastSeen[p.id]||null
               const lastDate=lastLogDates[p.id]||null
-              return {p,lastDate,days:daysSince(lastDate)}
-            }).sort((a,b)=>(b.days??999)-(a.days??999))
+              return {p,seenIso,days:daysSinceSeen(seenIso),sessionDays:daysSince(lastDate)}
+            }).sort((a,b)=>(b.days??999)-(a.days??999)||String(a.p.full_name||'').localeCompare(String(b.p.full_name||'')))
             const statusFor=(days:number|null)=>{
-              if(days===null||days>=5) return {label:days===null?'Never logged':`${days}d ago`,color:C.red,bg:C.redBg}
+              if(days===null) return {label:'Not yet seen',color:C.textMuted,bg:C.bg3}
+              if(days>=5) return {label:`${days}d ago`,color:C.red,bg:C.redBg}
               if(days>=2) return {label:`${days}d ago`,color:C.gold,bg:C.goldBg}
               return {label:days===0?'Today':'Yesterday',color:C.teal,bg:'rgba(57,211,83,0.1)'}
             }
+            const sessionText=(d:number|null)=>d===null?'No session logged yet':d===0?'Logged a session today':d===1?'Last logged session: yesterday':`Last logged session: ${d} days ago`
             return (
               <div style={{padding:'24px 28px',maxWidth:720}}>
-                <div style={{fontSize:18,fontWeight:700,color:C.white,marginBottom:4}}>Adherence</div>
-                <div style={{fontSize:12,color:C.textMuted,marginBottom:20}}>Sorted by longest since their last logged session -- the ones most worth a personal check-in are at the top.</div>
+                <div style={{fontSize:18,fontWeight:700,color:C.white,marginBottom:4}}>Last login</div>
+                <div style={{fontSize:12,color:C.textMuted,marginBottom:20}}>When each athlete last opened their dashboard, longest ago at the top. Their last logged workout is underneath.</div>
+                {!lastSeenTracked&&(
+                  <div style={{fontSize:12,color:C.gold,marginBottom:16,padding:'8px 12px',background:C.goldBg,border:`1px solid ${C.goldDim}`,borderRadius:6}}>
+                    Login times are not being recorded yet. Run sql/athlete_last_seen.sql in Supabase to start. Athletes show here after the next time they open the app.
+                  </div>
+                )}
                 {rows.length===0?(
                   <div style={{fontSize:13,color:C.textDim}}>No pitchers yet.</div>
                 ):(
                   <div style={{display:'flex',flexDirection:'column',gap:6}}>
-                    {rows.map(({p,days})=>{
+                    {rows.map(({p,seenIso,days,sessionDays})=>{
                       const s=statusFor(days)
                       return (
                         <div key={p.id} onClick={()=>selectPitcher(p)} style={{display:'flex',alignItems:'center',gap:12,padding:'10px 14px',background:C.bg2,border:`1px solid ${C.border}`,borderRadius:8,cursor:'pointer'}}>
                           <Avatar name={p.full_name||'?'} size={28}/>
-                          <div style={{flex:1,minWidth:0,fontSize:13,fontWeight:500,color:C.text,whiteSpace:'nowrap' as const,overflow:'hidden',textOverflow:'ellipsis'}}>{p.full_name}</div>
-                          <span style={{fontSize:11,fontWeight:700,padding:'4px 10px',borderRadius:10,background:s.bg,color:s.color,whiteSpace:'nowrap' as const}}>{s.label}</span>
+                          <div style={{flex:1,minWidth:0}}>
+                            <div style={{fontSize:13,fontWeight:500,color:C.text,whiteSpace:'nowrap' as const,overflow:'hidden',textOverflow:'ellipsis'}}>{p.full_name}</div>
+                            <div style={{fontSize:11,color:C.textDim}}>{sessionText(sessionDays)}</div>
+                          </div>
+                          <div style={{textAlign:'right' as const}}>
+                            <span style={{fontSize:11,fontWeight:700,padding:'4px 10px',borderRadius:10,background:s.bg,color:s.color,whiteSpace:'nowrap' as const}}>{s.label}</span>
+                            {seenIso&&<div style={{fontSize:10,color:C.textDim,marginTop:3}}>{new Date(seenIso).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>}
+                          </div>
                         </div>
                       )
                     })}
@@ -2106,36 +2136,6 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
             </div>
           )}
 
-          {view==='principles'&&(
-            <div>
-              <div style={{fontSize:20,fontWeight:700,color:C.white,marginBottom:4}}>TRAINING PRINCIPLES</div>
-              <div style={{fontSize:13,color:C.textMuted,marginBottom:4}}>The "Claude" button on each pitcher's Program tab reads the engine-rule and context-matched sections below when generating that pitcher's prompt.</div>
-              <div style={{fontSize:12,color:C.teal,marginBottom:16,padding:'8px 12px',background:'rgba(57,211,83,0.06)',border:'1px solid rgba(57,211,83,0.2)',borderRadius:6}}>
-                Legacy note: the exercise-library auto-suggest below still reads the old single-document Training Principles text (not these sections) — that cutover hasn't happened yet.
-                {Object.keys(parsedPrinciples).length>0&&<span style={{color:C.textMuted}}> · {Object.keys(parsedPrinciples).length} prescriptions detected from that legacy text.</span>}
-              </div>
-              {/* Section-based editor (principles_sections) -- replaces the old single-blob
-                  textarea. The `principles` table/row above is left untouched and still powers
-                  parsePrinciples()/lookupPrescription()'s exercise auto-suggest below until
-                  that's cut over to sections in a later step. */}
-              <div style={S.card}>
-                <PrinciplesSectionsEditor/>
-              </div>
-              {Object.keys(parsedPrinciples).length>0&&(
-                <div style={S.card}>
-                  <div style={{fontSize:11,color:C.textMuted,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:10}}>Detected Prescriptions</div>
-                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:8}}>
-                    {Object.entries(parsedPrinciples).map(([name,p])=>(
-                      <div key={name} style={{background:C.bg3,border:`1px solid ${C.border}`,borderRadius:6,padding:'8px 10px'}}>
-                        <div style={{fontSize:12,fontWeight:600,color:C.white,marginBottom:2,textTransform:'capitalize'}}>{name}</div>
-                        <div style={{fontSize:11,color:C.gold}}>{p.sets}x{p.reps}{p.load?` @ ${p.load}%`:''}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </main>
       </div>
 

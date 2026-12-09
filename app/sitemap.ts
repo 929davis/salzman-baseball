@@ -1,9 +1,11 @@
 import type { MetadataRoute } from 'next'
 import { getAllArticles } from '@/lib/articles'
+import { PUBLIC_SITE_ENABLED } from '@/lib/siteFlags'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (!PUBLIC_SITE_ENABLED) return [] // public site is switched off (lib/siteFlags.ts)
   const articles = getAllArticles()
   return [
     {

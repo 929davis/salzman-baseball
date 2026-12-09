@@ -6,7 +6,10 @@
 // App Router segments, and static segments are matched before the [slug] dynamic one.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
+import { PUBLIC_SITE_ENABLED } from '@/lib/siteFlags'
+
 export function GET() {
+  if (!PUBLIC_SITE_ENABLED) return new Response('Not found', { status: 404 })
   const body = `User-Agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/articles/sitemap.xml\n`
   return new Response(body, { headers: { 'Content-Type': 'text/plain' } })
 }

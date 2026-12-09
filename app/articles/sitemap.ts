@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getAllArticles } from '@/lib/articles'
+import { PUBLIC_SITE_ENABLED } from '@/lib/siteFlags'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
@@ -7,6 +8,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 // articles sitemap lives at /articles/sitemap.xml. The root /sitemap.xml (app/sitemap.ts) is
 // left as-is -- this is additive, not a replacement.
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (!PUBLIC_SITE_ENABLED) return [] // public site is switched off (lib/siteFlags.ts)
   const articles = getAllArticles()
   return [
     {
