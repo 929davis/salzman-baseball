@@ -1633,7 +1633,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
               <ProgressOverview pitcherId={selected.id} mode="coach"/>
 
               <div style={{display:'flex',gap:6,marginBottom:16,flexWrap:'wrap' as const}}>
-                {['overview','logs','program','iq','benchmarks','mechanics','bar speed'].map(t=>(
+                {['overview','logs','program','iq','benchmarks','mechanics','Bar speed tool'].map(t=>(
                   <button key={t} style={S.tab(tab===t)} onClick={()=>setTab(t)}>{t}</button>
                 ))}
               </div>
@@ -1894,7 +1894,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                 <div style={{padding:4}}><PitchMechanics2D pitcherId={selected.id}/></div>
               )}
 
-              {tab==='bar speed'&&(
+              {tab==='Bar speed tool'&&(
                 <div style={{padding:4}}><BarSpeedTool/></div>
               )}
             </div>
