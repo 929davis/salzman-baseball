@@ -62,5 +62,13 @@ export function makeFrameMeasure(video: HTMLVideoElement, model: PoseModel): Mea
   }
 }
 
-export const clipFrames = (durationVideoSec: number) =>
+/** All 33 body points on the frame at `videoSec` (null when no body is found). Used by the mobility tool. */
+export async function readLandmarksAt(video: HTMLVideoElement, model: PoseModel, videoSec: number): Promise<Landmark[] | null> {
+  if (Math.abs(video.currentTime - videoSec) > 1e-4) await waitSeeked(video, videoSec)
+  await new Promise<void>(r => requestAnimationFrame(() => r()))
+  const out = model.detect(video)
+  return out.landmarks?.[0] ?? null
+}
+
+export const clipFrames =(durationVideoSec: number) =>
   Number.isFinite(durationVideoSec) && durationVideoSec > 0 ? Math.floor(durationVideoSec * PLAYBACK_FPS) : 0

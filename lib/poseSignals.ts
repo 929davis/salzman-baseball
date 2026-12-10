@@ -25,6 +25,21 @@ export type Landmark = { x: number; y: number; visibility?: number }
 /** What one frame tells us. Coordinates are 0..1 across the picture; y grows downward. */
 export type FrameSample = { frame: number; footY: number; noseY: number; hipX: number }
 
+// Heel and toe points. The ankle sits above the sole, and the toes are the last part to leave the floor
+// and the first to touch it, so the lowest of ankle, heel and toe marks takeoff and landing more closely
+// than the ankle alone. They are used only when the model is sure of them; otherwise it is the ankles,
+// exactly as before. NOT YET CHECKED against hand-marked frames on real clips.
+const L_HEEL = 29, R_HEEL = 30, L_TOE = 31, R_TOE = 32
+
+function lowestFootY(lms: Landmark[]): number {
+  let y = Math.max(lms[L_ANKLE].y, lms[R_ANKLE].y)
+  for (const i of [L_HEEL, R_HEEL, L_TOE, R_TOE]) {
+    const p = lms[i]
+    if (p && Number.isFinite(p.y) && Number.isFinite(p.x) && p.visibility != null && p.visibility >= MIN_VISIBILITY) y = Math.max(y, p.y)
+  }
+  return y
+}
+
 export function sampleFromLandmarks(frame: number, lms: Landmark[] | undefined | null): FrameSample | null {
   if (!lms || lms.length <= R_ANKLE) return null
   for (const i of [NOSE, L_HIP, R_HIP, L_ANKLE, R_ANKLE]) {
@@ -34,7 +49,7 @@ export function sampleFromLandmarks(frame: number, lms: Landmark[] | undefined |
   }
   return {
     frame,
-    footY: Math.max(lms[L_ANKLE].y, lms[R_ANKLE].y), // the lower foot: both must lift for a jump
+    footY: lowestFootY(lms), // the lowest foot point: every foot point on both feet must lift for a jump
     noseY: lms[NOSE].y,
     hipX: (lms[L_HIP].x + lms[R_HIP].x) / 2,
   }

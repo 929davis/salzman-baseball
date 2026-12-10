@@ -8,6 +8,9 @@ import PitchingIQTab from '@/app/components/PitchingIQTab'
 import AthleticBenchmarks from '@/app/components/AthleticBenchmarks'
 import HopTestPanel from '@/app/components/HopTestPanel'
 import TestCards, { BackToBenchmarks } from '@/app/components/TestCards'
+import DepthJumpPanel from '@/app/components/DepthJumpPanel'
+import MobilityTool from '@/app/components/MobilityTool'
+import { useExtraTestCards } from '@/app/components/useExtraTestCards'
 import PlyoPushupPanel from '@/app/components/PlyoPushupPanel'
 import MiniSparkline from '@/app/components/MiniSparkline'
 import PitchMechanics2D from '@/app/components/PitchMechanics2D'
@@ -173,6 +176,7 @@ export default function PitcherDashboard(){
   // 'benchmarks' is the landing view: the test cards plus the benchmark list. Tapping a card sets this to
   // 'cmj' | 'hop' | 'pushup' to open that test's tool; its Back link returns to 'benchmarks'.
   const [assessTab,setAssessTab]=useState('benchmarks')
+  const extraTestCards=useExtraTestCards(profile?.id)
 
   const today=new Date().toISOString().split('T')[0]
   const router=useRouter()
@@ -820,7 +824,7 @@ export default function PitcherDashboard(){
             <div style={{display:'flex',gap:6,marginBottom:16,overflowX:'auto' as const,paddingBottom:4}}>
               {[{id:'benchmarks',label:'Benchmarks & Tests'},{id:'mechanics',label:'Mechanics'}].map(t=>{
                 // Inside a test's tool (CMJ, Hop, Plyo) the Benchmarks button stays lit: it is the parent.
-                const active=assessTab===t.id||(t.id==='benchmarks'&&['cmj','hop','pushup'].includes(assessTab))
+                const active=assessTab===t.id||(t.id==='benchmarks'&&['cmj','hop','pushup','depth','mobility'].includes(assessTab))
                 return (
                   <button key={t.id} onClick={()=>setAssessTab(t.id)} style={{background:active?C.gold:C.bg3,color:active?C.bg:C.textMuted,border:`1px solid ${active?C.gold:C.border}`,borderRadius:8,padding:'8px 14px',fontSize:12,fontWeight:active?700:400,cursor:'pointer',whiteSpace:'nowrap' as const,flexShrink:0}}>{t.label}</button>
                 )
@@ -951,8 +955,23 @@ export default function PitcherDashboard(){
                   {key:'pushup',title:'Plyo Push-Up',blurb:'Push-ups explosive enough to leave the ground.',
                     latest:plyoResults[0]?.avg_flight_sec!=null?`${Math.round(plyoResults[0].avg_flight_sec*1000)} ms average flight`:null,
                     latestDate:plyoResults[0]?.test_date??null,count:plyoResults.length},
+                  ...extraTestCards,
                 ]}/>
                 <AthleticBenchmarks pitcherId={profile.id} cmjResults={cmjResults}/>
+              </div>
+            )}
+
+            {assessTab==='depth'&&profile&&(
+              <div>
+                <BackToBenchmarks onClick={()=>setAssessTab('benchmarks')}/>
+                <DepthJumpPanel pitcherId={profile.id}/>
+              </div>
+            )}
+
+            {assessTab==='mobility'&&profile&&(
+              <div>
+                <BackToBenchmarks onClick={()=>setAssessTab('benchmarks')}/>
+                <MobilityTool pitcherId={profile.id}/>
               </div>
             )}
 

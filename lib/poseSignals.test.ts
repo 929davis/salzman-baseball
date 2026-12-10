@@ -12,6 +12,14 @@ describe('sampleFromLandmarks', () => {
     const s = sampleFromLandmarks(7, lm({ 0: { y: 0.2 }, 23: { x: 0.4 }, 24: { x: 0.6 }, 27: { y: 0.85 }, 28: { y: 0.9 } }))!
     expect(s).toEqual({ frame: 7, footY: 0.9, noseY: 0.2, hipX: 0.5 })
   })
+  it('uses the toe or heel when it is lower than the ankle and the model is sure of it', () => {
+    const s = sampleFromLandmarks(1, lm({ 27: { y: 0.8 }, 28: { y: 0.8 }, 31: { y: 0.93 }, 30: { y: 0.88 } }))!
+    expect(s.footY).toBe(0.93)
+  })
+  it('ignores toe and heel points the model is unsure of, and falls back to the ankles', () => {
+    const s = sampleFromLandmarks(1, lm({ 27: { y: 0.8 }, 28: { y: 0.82 }, 31: { y: 0.99, visibility: 0.1 }, 32: { y: 0.99, visibility: undefined } }))!
+    expect(s.footY).toBe(0.82)
+  })
   it('gives up on missing or unsure points', () => {
     expect(sampleFromLandmarks(0, null)).toBeNull()
     expect(sampleFromLandmarks(0, lm().slice(0, 20))).toBeNull()

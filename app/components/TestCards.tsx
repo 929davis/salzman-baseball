@@ -1,6 +1,6 @@
 'use client'
 
-// The three video-timed tests (CMJ, Hop Test, Plyo Push-Up) as tappable cards, shown at the top of the
+// The video tests (CMJ, Hop Test, Plyo Push-Up, Depth Jump, Mobility Range) as tappable cards, shown at the top of the
 // combined "Benchmarks" view on both the coach and athlete pages. Tapping a card opens that test's tool
 // (the page decides what that means). Each card says plainly what the test is and shows the most recent
 // result, with its date, so the athlete or coach can see where they stand before opening it.
@@ -8,7 +8,7 @@
 // CMJ = countermovement jump: a quick dip, then a maximal jump. RSI = reactive strength index: how
 // quickly a jump is produced after landing.
 
-export type TestKey = 'cmj' | 'hop' | 'pushup'
+export type TestKey = 'cmj' | 'hop' | 'pushup' | 'depth' | 'mobility'
 
 export type TestCardInfo = {
   key: TestKey

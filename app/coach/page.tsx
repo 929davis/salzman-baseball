@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation'
 import PitchingIQTab from '@/app/components/PitchingIQTab'
 import AthleticBenchmarks, { RecommendedWorkList } from '@/app/components/AthleticBenchmarks'
 import TestCards, { BackToBenchmarks, type TestKey } from '@/app/components/TestCards'
+import DepthJumpPanel from '@/app/components/DepthJumpPanel'
+import MobilityTool from '@/app/components/MobilityTool'
+import { useExtraTestCards } from '@/app/components/useExtraTestCards'
 import HopTestPanel from '@/app/components/HopTestPanel'
 import PlyoPushupPanel from '@/app/components/PlyoPushupPanel'
 import PitchMechanics2D from '@/app/components/PitchMechanics2D'
@@ -534,6 +537,7 @@ export default function CoachDashboard(){
   // open inside it (null = the landing view with the test cards and benchmark list).
   const [tab,setTab]=useState('benchmarks')
   const [testView,setTestView]=useState<TestKey|null>(null)
+  const extraTestCards=useExtraTestCards(selected?.id)
   const [plyoResults,setPlyoResults]=useState<{avg_flight_sec:number|null,test_date:string}[]>([])
   const [view,setView]=useState('roster')
   const [loading,setLoading]=useState(true)
@@ -1817,6 +1821,26 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                 </div>
               )}
 
+              {tab==='benchmarks'&&testView==='depth'&&(
+                <div>
+                  <BackToBenchmarks onClick={()=>setTestView(null)}/>
+                  <div style={S.card}>
+                    <div style={{fontSize:11,color:C.textMuted,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:12}}>Depth Jump</div>
+                    <DepthJumpPanel pitcherId={selected.id}/>
+                  </div>
+                </div>
+              )}
+
+              {tab==='benchmarks'&&testView==='mobility'&&(
+                <div>
+                  <BackToBenchmarks onClick={()=>setTestView(null)}/>
+                  <div style={S.card}>
+                    <div style={{fontSize:11,color:C.textMuted,fontWeight:700,textTransform:'uppercase' as const,letterSpacing:'1px',marginBottom:12}}>Mobility Range</div>
+                    <MobilityTool pitcherId={selected.id}/>
+                  </div>
+                </div>
+              )}
+
               {tab==='benchmarks'&&testView==='pushup'&&(
                 <div>
                   <BackToBenchmarks onClick={()=>setTestView(null)}/>
@@ -2001,6 +2025,7 @@ Write next week's program by day and category (Pre-Throwing, Throwing, Post-Thro
                     {key:'pushup',title:'Plyo Push-Up',blurb:'Push-ups explosive enough to leave the ground.',
                       latest:plyoResults[0]?.avg_flight_sec!=null?`${Math.round(plyoResults[0].avg_flight_sec*1000)} ms average flight`:null,
                       latestDate:plyoResults[0]?.test_date??null,count:plyoResults.length},
+                    ...extraTestCards,
                   ]}/>
                   <AthleticBenchmarks pitcherId={selected.id} getRecommendation={getRecommendation} cmjResults={cmjResults} hopResults={hopResults} showCorrelations/>
                 </div>
