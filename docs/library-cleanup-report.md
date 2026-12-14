@@ -46,22 +46,9 @@ Branch: `library-cleanup-v8` (not pushed, not merged). Date: 2026-12-13.
 - `LIBRARY_VERSION = '8.0'` and `LIBRARY_LAST_CLEANED = '2026-12-13'`, printed in the header of the new export.
 - **Markdown export**: `node scripts/export-library-markdown.mjs` writes `docs/Salzman_Exercise_Library_For_Claude.md` (263 live exercises, retired ones left out, older names shown). Built-in entries only; coach-added exercises and in-app edits live in Supabase and are not in it.
 
-**Counts**: 258 before, 268 after (10 added). Retired: 5 (4 already, plus Reverse Throws). Live: 263.
+**Counts**: 258 before, 259 after (1 added: Ten Toes Long Toss; the nine other new entries were cut, see the update at the end). Retired: 5 (4 already, plus Reverse Throws). Live: 254.
 
-**Added** (all `deprecated: false`, no `movement_category`/`equipment_tier`, which keeps the gate and equipment rules from touching them, same as the other `imp_` entries):
-
-| id | Name | Category | CNS | Why that category |
-|---|---|---|---|---|
-| imp_072 | Landmine IR Slow Lowering | Post-Throwing | Low | Matches Side Lying ER Slow Lowering (imp_021) |
-| imp_073 | Half-Kneeling Row Slow Lowering | Accessory | Low | Matches the other row entries |
-| imp_074 | Hand Drop and Stick | Speed/Power | Moderate | Nearest entry is Drop and Stick (ex_086). **Unsure** |
-| imp_075 | Single-Arm Dead Hang | Accessory | Low | Matches Pull-Up pattern. Load method: time |
-| imp_076 | Hip Bridge Reach and Rotate | Accessory | Low | **Unsure** (could be Pre-Throwing). Load method: bodyweight |
-| imp_077 | Overcoming Isometric Wrist Series | Accessory | Low | Matches the other isometrics |
-| imp_078 | Chain Walk-Through (Dry) | Pre-Throwing | Low | Dry, no ball. **Unsure** |
-| imp_079 | Long Toss from Chain Position | Throwing | Moderate | **Unsure** |
-| imp_080 | Mound Work from Chain Position | Throwing | High | **Unsure** |
-| imp_081 | Ten Toes Long Toss | Throwing | Moderate | **Unsure** |
+**Added**: Ten Toes Long Toss (imp_081, Throwing, Moderate), confirmed by the coach. The other nine entries first added (imp_072 to imp_080) were cut at the coach's request; see the update at the end.
 
 Already in the library and updated (not duplicated): Ten Toes, Trace Throws, and the six winter drills (Snap Throws, Split-Stance Snap Throws, Reverse Stationary Throws, Stepovers, Stomp and Stepovers, Slide Steps). Each winter drill now says it is done daily in winter.
 
@@ -342,3 +329,11 @@ These are over two sentences or use jargon (central nervous system load, ledger,
 - Other tests in the file: every id is unique; no name or older name is used twice; every category and CNS value is valid; **no live name or description contains gate wording, an I-code or "Toren"**; every entry you asked for exists; the six winter drills mention winter.
 - The CSV/JSON exporter was edited to read the new file but not run (needs the database key). The markdown generator was run.
 - Not pushed. Not merged. Not applied to the live database (nothing here touches it).
+
+## 7. Update: nine placeholder entries cut
+
+At the coach's request, these nine entries were **removed** (not retired) from `lib/exerciseLibrary.ts`: Landmine IR Slow Lowering, Half-Kneeling Row Slow Lowering, Hand Drop and Stick, Single-Arm Dead Hang, Hip Bridge Reach and Rotate, Overcoming Isometric Wrist Series, Chain Walk-Through (Dry), Long Toss from Chain Position, Mound Work from Chain Position (imp_072 to imp_080). They were live for only a short time before the cut. If a program was built with one of them in that window, its saved copy still shows the name, but the paste import will no longer find it.
+
+Confirmed by the coach and kept as written: **Ten Toes** ("a stationary throw: your feet stay in place") and **Ten Toes Long Toss**. The "to be confirmed" wording was removed from Ten Toes Long Toss.
+
+The unsure items in section 4 that were about those nine entries (1, 2 and 3) no longer apply. The library now has 259 entries: 254 live and 5 retired.

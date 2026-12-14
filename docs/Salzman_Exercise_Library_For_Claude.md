@@ -2,7 +2,7 @@
 
 library_version: 8.0
 last_cleaned: 2026-12-13
-exercises: 263 (retired exercises are not listed)
+exercises: 254 (retired exercises are not listed)
 
 Use the names below exactly (capital letters do not matter). An "also accepted as" name is an older name that still works.
 
@@ -13,7 +13,7 @@ Paste format, one exercise per line:
 Categories: Pre-Throwing, Throwing, Post-Throwing, Speed/Power, Main Exercises, Accessory, Recovery.
 CNS = central nervous system load (how heavy the exercise is on it): Low, Moderate or High.
 
-## Pre-Throwing (42)
+## Pre-Throwing (41)
 
 - **90/90 Hip Transitions**. CNS Low. Sit on the floor with both knees bent at 90 degrees. Lower both knees to one side, then rotate them to the other side. Keep your chest upright.
 - **A-March**. CNS Low. Walk forward while lifting one knee toward hip height. Raise the opposite arm at the same time. Alternate sides as you move forward.
@@ -32,7 +32,6 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **BC Standing Posture**. CNS Low. BC primer start. Stand 30 to 60 s, weight even across the sole, toes not gripping, thighs, glutes and low back soft. Daily, any phase, game day included. Whole primer is 15 to 25 min, low CNS.
 - **BC Straw Breathing**. CNS Low. Resisted inhale through a stiff straw, easy exhale. Seated, then standing, then walking. 3 to 5 min. Expands the rib cage, which helps layback come from the trunk, not the shoulder joint. Daily primer.
 - **Bear Crawl**. CNS Low. Start on your hands and feet with your knees hovering 1 inch off the floor. Move your opposite hand and foot forward together. Keep your hips low and your back level, and do not let your hips bounce up and down.
-- **Chain Walk-Through (Dry)**. CNS Low. A walk-through of the chain positions with no ball. Positions and cues to be confirmed by the coach.
 - **Contralateral March**. CNS Low. Walk forward while lifting one knee and swinging the opposite arm. Alternate sides while keeping your movements smooth and controlled.
 - **Cossack Squat with Reach**. CNS Low. Stand with your feet wide apart. Bend one knee and lower your hips toward that side. Reach your arms forward or overhead. Return to standing and switch sides.
 - **Crab Walk**. CNS Low. Posterior movement with hands and feet on floor, hips lifted.
@@ -58,7 +57,7 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Walking Lunge with Rotation**. CNS Low. Take a long step forward. Lower your back knee toward the floor. Turn your chest toward your front leg. Stand up and repeat on the other side.
 - **Worlds Greatest Stretch**. CNS Low. Multi-joint stretch combining hip flexor thoracic rotation and ankle mobility. Take a long step forward into a lunge. Place both hands inside your front foot. Lower one elbow toward the floor, then rotate your chest and reach that arm toward the ceiling. Switch sides.
 
-## Throwing (49)
+## Throwing (47)
 
 - **4 oz Ball Throw**. CNS High. Underload ball: a 4 oz ball, lighter than the standard 5 oz ball. Only for athletes your coach has cleared, in velocity-focused blocks, and never in season. Throw from the mound or on a line, never run-and-gun on flat ground. Throw two light balls for every one standard ball, and end every set with the 5 oz ball. Stop when your velocity drops 4%. Each throw counts as 1.1 throws toward your throw count.
 - **6 oz Ball Throw**. CNS High. Overload ball: a 6 oz ball, heavier than the standard 5 oz ball. A football or a softball also counts as a heavy-ball option. Only for athletes your coach has cleared, in velocity-focused blocks, and never in season. Throw from the mound or on a line. Throw two heavy balls for every one standard ball, and finish every set with the 5 oz ball. Check your passive shoulder external rotation (how far your arm turns back when someone else moves it) every week. Stop when your velocity drops 4%. Each throw counts as 1.1 throws toward your throw count.
@@ -79,10 +78,8 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Grab and Go**. CNS Moderate. Ball handed off or picked up in motion, then thrown immediately with no set position beforehand.
 - **High Intent Long Toss**. CNS High. Long toss at high effort. You choose how far to throw. One per week in the off-season, on a day that is already heavy on the central nervous system (CNS), as the build-up into weighted-ball work. Hard line drives on a flat path come next. Max-distance throws put the most stress on the arm, so use them sparingly. Leave 48 hours before the next heavy CNS session.
 - **Hover Throw**. CNS Moderate. Balance on pivot foot with lead leg lifted. Hold 1-2 seconds then throw.
-- **Long Toss from Chain Position**. CNS Moderate. Long toss started from a chain position. Positions and how far to throw to be confirmed by the coach.
 - **Miss Ellipse Test**. CNS Moderate. 15 pitches to one target, photograph the miss pattern on a gridded net. Track the long axis (timing) and short axis (position). Counts as throws. Retest each block.
 - **Moderate Intent Long Toss** (also accepted as: Moderate Long Toss). CNS Low. Long toss at moderate effort. You choose how far to throw, and distance is never prescribed. Stop moving back when your mechanics, accuracy or comfort change. Low load on the central nervous system (CNS). Counts as throws beyond warm-up catch distance.
-- **Mound Work from Chain Position**. CNS High. Mound throwing started from a chain position. Positions and volume to be confirmed by the coach.
 - **On-Line Flat Ground**. CNS Moderate. Hard throws on a line, the arm conditioning tool. In general prep, throw at moderate effort and build distance before effort. Use high to maximum effort only in the velocity block and pre-season. Start every ramp-up on flat ground, not the mound.
 - **One Knee Throw**. CNS Low. Throwing-side knee down, glove-side foot forward.
 - **Posterior Hop Throw**. CNS High. Hop backward off the pivot foot, land, and throw immediately on landing, reversing the direction of Anterior Hop Throw.
@@ -99,7 +96,7 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Stepovers**. CNS Moderate. Teaches pelvic (hip) loading and unloading into landing. Done daily in winter.
 - **Stomp and Stepovers**. CNS Moderate. Stomp on an elevated surface, then perform a step over throw. Done daily in winter.
 - **Ten Toes**. CNS Moderate. A stationary throw: your feet stay in place while you throw. See the demonstration video for the setup and cues.
-- **Ten Toes Long Toss**. CNS Moderate. Long toss using the Ten Toes throw (a stationary throw, with your feet staying in place). Distance and cues to be confirmed by the coach.
+- **Ten Toes Long Toss**. CNS Moderate. Long toss using the Ten Toes throw (a stationary throw, with your feet staying in place).
 - **Toss Up Throw**. CNS Moderate. Toss ball slightly upward and catch in throwing hand as arm begins action.
 - **Toss Up with Leg Lift**. CNS Moderate. Toss the ball slightly upward while lifting the lead knee, catching it in the throwing hand as the leg comes down and the arm begins its action.
 - **Trace Throws**. CNS Moderate. Start at the release point. Trace the throwing motion backward until your hands come together, then throw from there. See the demonstration video for the cues.
@@ -110,7 +107,7 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Walk Away Throw**. CNS Moderate. Walk away from target, pivot and throw in one fluid motion.
 - **Walking Windup**. CNS Moderate. Walk into a full windup and throw without stopping, blending gait with the delivery.
 
-## Post-Throwing (18)
+## Post-Throwing (17)
 
 - **2-to-1 Eccentric Hammer Curl**. CNS Low. Both hands up, one hand down over 4-5 seconds.
 - **2-to-1 Eccentric Rear Delt Fly**. CNS Low. Both arms raise, one arm lowers over 4-5 seconds.
@@ -122,7 +119,6 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Dumbbell Wrist Extension**. CNS Low. Forearm supported, palm down. Raise wrist into extension.
 - **External Rotation at 90**. CNS Low. Isolated rotator cuff with arm abducted to 90 degrees.
 - **Half-Kneeling Hip Flexor Stretch**. CNS Low. Kneel on one knee with your other foot planted in front. Keep your chest upright and gently move your hips forward. You should feel a stretch in the front of your back hip.
-- **Landmine IR Slow Lowering**. CNS Low. A slow, controlled lowering into shoulder internal rotation (turning the arm inward) using a landmine bar. Setup, load and sets to be confirmed by the coach.
 - **Prone Y-T-W**. CNS Low. Lying face down, arms form Y T and W positions lifting against gravity.
 - **Rear Delt Fly**. CNS Low. Hinge forward, raise arms to sides leading with pinkies.
 - **Self-Resisted Hamstring Contract-Relax**. CNS Low. Solo version of a PNF stretch. Lie on your back and raise one leg. Hold behind your thigh with both hands. Gently try to push your leg down while your hands resist. Relax, then gently bring your leg closer to your chest.
@@ -131,7 +127,7 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Self-Resisted Shoulder Hold-Relax**. CNS Low. Solo version of a PNF stretch. Hold one arm in front of your body. Use your opposite hand to gently resist the arm as you try to move it. Relax, then move the arm slightly farther into a comfortable stretch.
 - **Side Lying ER Slow Lowering**. CNS Low. Posterior cuff lengthening under load. 3 sets of 8 to 10 with a 3 to 4 s lowering phase. Light load. Eccentric column work.
 
-## Speed/Power (38)
+## Speed/Power (37)
 
 - **10-Yard Sprint**. CNS High. Phosphagen. Max effort, 5 to 10 s or less of work, 5 to 6 reps, full rest of 2 to 5 min. Cutting rest turns it into glycolytic work. Starts relaxed, not pre-tensed.
 - **20-Yard Sprint**. CNS High. Phosphagen. Max effort, 5 to 6 reps, full rest of 2 to 5 min. Cutting rest turns it into glycolytic work.
@@ -145,7 +141,6 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **DB Squat Jump**. CNS High. Dumbbells at the sides or shoulders, squat to a quarter depth and jump for maximum height.
 - **Depth Jump**. CNS High. Step off box, land and immediately jump as high as possible.
 - **Drop and Stick**. CNS High. Step off a low box and land on both feet, stick the landing with no rebound. Start 6 to 12 in. Quiet landing, knees tracking over the toes. 3 sets of 3 to 5.
-- **Hand Drop and Stick**. CNS Moderate. A drop-and-stick drill: land and hold the position without rebounding. Setup and progressions to be confirmed by the coach.
 - **Hop and Stick**. CNS Moderate. Single-leg hop forward and stick the landing for 2 to 3 seconds. Landing quality before distance. 2 to 3 sets of 3 per side.
 - **Kettlebell Swing**. CNS High. Anaerobic mode: 15 to 30 s at 75 to 90%, rest 1:3 to 1:5, 6 to 10 sets. Keep efforts under 30 s. Rotate modes to avoid monotony.
 - **Landmine Push Jerk**. CNS High. Barbell in a landmine attachment at the shoulder, dip and drive through the legs to jerk the bar overhead.
@@ -189,7 +184,7 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Tempo Back Squat**. CNS Moderate. Submaximal eccentric: 4 s lowering at about 70%. Remote default for eccentric work. 1 to 2 eccentric exercises per session, 48 to 72 h before the same pattern is loaded again, not the week before a start.
 - **Trap Bar Deadlift**. CNS High. Stand in center of trap bar. More upright than conventional, easier to learn.
 
-## Accessory (86)
+## Accessory (82)
 
 - **1-Arm Band Overhead Press**. CNS Low. Band anchored under the same-side foot, press overhead to lockout with one arm, resisting lateral lean.
 - **1-Arm DB Bench Press**. CNS Moderate. Unilateral pressing that challenges rotational stability.
@@ -229,15 +224,12 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Half-Kneeling Cable Rotation**. CNS Low. Kneel on one knee with the cable positioned to your side. Hold the cable with both hands and turn your chest away from the attachment. Return to the starting position. This can also be done with a resistance band.
 - **Half-Kneeling Cable Rotation with Hold**. CNS Low. Modified solo PNF, not a traditional partner technique. Kneel on one knee with the other foot planted, holding a cable handle in both hands so the cable resists rotation. Rotate your chest and pull the handle diagonally across your body, keeping your hips steady. Hold the end position for about 2 to 5 seconds, then slowly return. Do not force rotation through your lower back. This can also be done with a resistance band.
 - **Half-Kneeling Pallof Press**. CNS Low. Anti-rotation press from split stance. Kneel on one knee with the cable or band to your side. Hold it at your chest, press both hands straight out, and resist being pulled sideways. Keep your chest facing forward. This can also be done with a resistance band.
-- **Half-Kneeling Row Slow Lowering**. CNS Low. A row from a half-kneeling position, with a slow, controlled lowering on the way back. Setup, load and sets to be confirmed by the coach.
-- **Hip Bridge Reach and Rotate**. CNS Low. From a hip bridge, reach and rotate. Setup, reps and cues to be confirmed by the coach.
 - **Incline Dumbbell Press**. CNS Moderate. Set bench to 30-45 degrees. Elbows at 45 degrees.
 - **Landmine Press**. CNS Moderate. Shoulder-friendly pressing variation with a natural arc.
 - **Lat Pulldown**. CNS Low. Slight lean back, pull bar to upper chest.
 - **Lateral Lunge**. CNS Moderate. Step wide to one side, push hips back and sit into the stepping leg.
 - **Lateral Lunge Hold**. CNS Low. Holding isometric at drive-leg depth, knee tracking over the foot. 2 to 3 sets of 30 to 60 s. Position strength in the deep hip.
 - **Lengthened Hamstring Hold**. CNS Low. Long-duration yielding hold in the lengthened position. Accumulate 60 s to 5 min, nose breathing about 4 s in and 8 s out. High local fatigue: none within 24 h before a bullpen. 2 to 3 times a week in GPP.
-- **Overcoming Isometric Wrist Series**. CNS Low. A series of wrist holds where you push as hard as you can against something that does not move. Positions, time and sets to be confirmed by the coach.
 - **Pallof Press Hold**. CNS Low. Modified solo PNF, not a traditional partner technique. Set a cable or band at chest height. Stand sideways to it, feet shoulder-width apart, knees slightly bent, handle held against your chest. Press both hands straight out until your arms are extended and hold for the prescribed time. Resist being pulled toward the anchor and keep your chest and hips facing forward. Breathe normally, then bring your hands back to your chest. This can also be done with a resistance band.
 - **Pike Push-Up**. CNS Low. Hips high in an inverted-V position, lower the head toward the floor between the hands and press back up.
 - **Pinch Hold**. CNS Low. Two- and three-point pinch holds. 3 sets of 10 to 20 s, 2 to 3 times a week, all phases. Finger force transfers to spin and velocity, grip strength alone does not.
@@ -257,7 +249,6 @@ CNS = central nervous system load (how heavy the exercise is on it): Low, Modera
 - **Single Leg RDL**. CNS Moderate. Stand on one leg with a slight bend in your knee. Push your hips backward while extending your other leg behind you. Return to standing without losing your balance.
 - **Single-Arm Band Chest Press**. CNS Low. Band anchored behind at chest height, press one arm forward to full extension while resisting rotation.
 - **Single-Arm Band Row**. CNS Low. Band anchored in front at chest height, row one handle to the hip while the free arm stays still.
-- **Single-Arm Dead Hang**. CNS Low. Hang from a bar by one arm for time. Cues and time targets to be confirmed by the coach.
 - **Single-Leg Balance with Reach**. CNS Low. Stand on one leg. Reach your free foot forward, to the side, and backward without losing your balance. Switch legs and repeat.
 - **Single-Leg Balance with Trunk Rotation**. CNS Low. Stand on one leg. Slowly turn your chest from side to side while keeping your balance. Switch legs and repeat.
 - **Sliding Lateral Lunge**. CNS Moderate. Slow lowering, adductors lengthening under load. 3 sets of 6 per side. Pairs with Copenhagen Plank.

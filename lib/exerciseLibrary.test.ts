@@ -31,7 +31,7 @@ describe('paste lines resolve against the cleaned library', () => {
     ['TUESDAY | Post-Throwing | Reverse Throws | 2x10', { result: 'retired', name: 'Reverse Throws' }], // retired: recognised, then refused with a reason
     ['WEDNESDAY | Throwing | Trace Throws | 2x10', { result: 'found', name: 'Trace Throws' }],
     ['WEDNESDAY | Throwing | Ten Toes Long Toss | 20 @ I3', { result: 'found', name: 'Ten Toes Long Toss' }], // new
-    ['THURSDAY | Accessory | Single-Arm Dead Hang | 3x30', { result: 'found', name: 'Single-Arm Dead Hang' }], // new
+    ['THURSDAY | Accessory | Single-Arm Dead Hang | 3x30', { result: 'not in library' }], // cut at the coach's request
     ['FRIDAY | Throwing | Slide Steps | 2x10', { result: 'found', name: 'Slide Steps' }],
     ['FRIDAY | Throwing | Made Up Drill | 2x10', { result: 'not in library' }],
     ['SATURDAY | Conditioning | Finger Curls | 2x10', { result: 'bad category' }], // the old "Conditioning" header is mapped earlier in the parser, not here
@@ -67,9 +67,7 @@ describe('library rules', () => {
   })
 
   it('has the entries the cleanup asked for', () => {
-    for (const n of ['Landmine IR Slow Lowering', 'Half-Kneeling Row Slow Lowering', 'Hand Drop and Stick', 'Single-Arm Dead Hang',
-      'Hip Bridge Reach and Rotate', 'Overcoming Isometric Wrist Series', 'Chain Walk-Through (Dry)', 'Long Toss from Chain Position',
-      'Mound Work from Chain Position', 'Ten Toes', 'Ten Toes Long Toss', 'Trace Throws', 'Snap Throws', 'Split-Stance Snap Throws',
+    for (const n of ['Ten Toes', 'Ten Toes Long Toss', 'Trace Throws', 'Snap Throws', 'Split-Stance Snap Throws',
       'Reverse Stationary Throws', 'Stepovers', 'Stomp and Stepovers', 'Slide Steps']) {
       expect(findExerciseByName(live, n), n).toBeTruthy()
     }
