@@ -1,5 +1,5 @@
 // Exports the FULL exercise library exactly as the coach page sees it: built-in exercises
-// (from BUILT_IN_EXERCISES in app/coach/page.tsx) + custom_exercises + exercise_overrides from
+// (from BUILT_IN_EXERCISES in lib/exerciseLibrary.ts) + custom_exercises + exercise_overrides from
 // Supabase, merged the same way EXERCISE_DB is (override fields win). Every field is included,
 // descriptions too.
 //
@@ -15,10 +15,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
 
 function loadBuiltIns() {
-  const src = fs.readFileSync(path.join(ROOT, 'app', 'coach', 'page.tsx'), 'utf8')
-  const start = src.indexOf('const BUILT_IN_EXERCISES = [')
-  if (start < 0) throw new Error('BUILT_IN_EXERCISES not found in app/coach/page.tsx')
-  const open = src.indexOf('[', start)
+  // The library moved from app/coach/page.tsx to lib/exerciseLibrary.ts in the V8 cleanup.
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'exerciseLibrary.ts'), 'utf8')
+  const start = src.indexOf('export const BUILT_IN_EXERCISES')
+  if (start < 0) throw new Error('BUILT_IN_EXERCISES not found in lib/exerciseLibrary.ts')
+  const open = src.indexOf('= [', start) + 2
   const end = src.indexOf('\n]', open)
   const arrayText = src.slice(open, end + 2)
   return new Function(`return ${arrayText}`)()
