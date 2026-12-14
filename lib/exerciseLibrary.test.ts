@@ -35,7 +35,9 @@ describe('paste lines resolve against the cleaned library', () => {
     ['FRIDAY | Throwing | Slide Steps | 2x10', { result: 'found', name: 'Slide Steps' }],
     ['MONDAY | Accessory | Bodyweight Single Leg RDL | 3x8', { result: 'found', name: 'Single Leg RDL' }], // merged into the existing Single Leg RDL
     ['MONDAY | Throwing | On-Line Flat Ground | 25 @ I3', { result: 'found', name: 'On-Line Long Toss' }], // renamed
-    ['MONDAY | Throwing | Mound Work from Chain Position | 10 @ I3', { result: 'found', name: 'Mound Work Reverse Chaining' }], // renamed
+    ['MONDAY | Throwing | Mound Work from Chain Position | 10 @ I3', { result: 'not in library' }], // cut at the coach's request
+    ['MONDAY | Pre-Throwing | Rapid Reps | 2x15', { result: 'found', name: 'Rapid Reps' }], // added from the V8 document
+    ['MONDAY | Pre-Throwing | 90/90 Breathing | 1x10', { result: 'found', name: '90/90 Breathing' }], // added from the V8 document
     ['TUESDAY | Main Exercises | Barbell Back Squat | 3x5 @ RPE 8', { result: 'retired', name: 'Barbell Back Squat' }], // retired
     ['TUESDAY | Main Exercises | Tempo Front Squat | 3x5', { result: 'found', name: 'Tempo Front Squat' }], // renamed from Tempo Back Squat
     ['TUESDAY | Main Exercises | Tempo Back Squat | 3x5', { result: 'not in library' }], // no old-name alias: a back squat must not turn into a front squat
@@ -73,7 +75,8 @@ describe('library rules', () => {
   })
 
   it('has the entries the cleanup asked for', () => {
-    for (const n of ['Upper Body Altitude Drop', 'Mound Work Reverse Chaining', 'Single Leg Stance Hold', 'Split Squat', 'Plate Pinches', 'Altitude Drops',
+    for (const n of ['Rapid Reps', 'Rebounds', 'Skin The Cat', 'Dumbbell ER', 'Prone Y Iso', 'Biceps Curl Iso', 'Bent-Arm Plank Iso', '90/90 Breathing',
+      'Single Leg Stance Hold', 'Split Squat', 'Plate Pinches', 'Altitude Drops',
       'Barbell Squat Jump', 'Barbell Overhead Press for Speed', 'Overcoming Isometric Lunge', 'Tempo Front Squat', 'On-Line Long Toss',
       'Ten Toes', 'Ten Toes Long Toss', 'Trace Throws', 'Snap Throws', 'Split-Stance Snap Throws',
       'Reverse Stationary Throws', 'Stepovers', 'Stomp and Stepovers', 'Slide Steps']) {
@@ -87,7 +90,8 @@ describe('library rules', () => {
       expect(findExerciseByName(BUILT_IN_EXERCISES, n)?.deprecated, n).toBe(true)
     }
     // Cut outright (never retired): the placeholder entries.
-    for (const n of ['Landmine IR Slow Lowering', 'Overcoming Isometric Wrist Series', 'Single-Arm Dead Hang']) {
+    for (const n of ['Landmine IR Slow Lowering', 'Overcoming Isometric Wrist Series', 'Single-Arm Dead Hang', 'Hand Drop and Stick',
+      'Upper Body Altitude Drop', 'Mound Work from Chain Position', 'Mound Work Reverse Chaining']) {
       expect(findExerciseByName(BUILT_IN_EXERCISES, n), n).toBeUndefined()
     }
   })

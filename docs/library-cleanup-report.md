@@ -365,3 +365,24 @@ The unsure items in section 4 that were about those nine entries (1, 2 and 3) no
 **Open items**: Plate Pinches overlaps with Pinch Hold and Plate Pinch Carry. Category and CNS for Upper Body Altitude Drop and Mound Work Reverse Chaining are guesses. Altitude Drops and Altitude Landing are now close in name. The library now has 248 live exercises.
 
 Checks: typecheck pass, 195 tests pass, build compiles. Not merged.
+
+## 9. Update: two more cuts, eight entries added from the V8 document
+
+**Cut** (removed outright): Hand Drop and Stick (which had become Upper Body Altitude Drop) and Mound Work from Chain Position (which had become Mound Work Reverse Chaining). Both old and new names no longer resolve.
+
+**Added** (imp_082 to imp_089), with doses and wording taken from `Salzman_Training_Principles_V8.md` (sections 3.6 and 3.7):
+
+| Name | Category | CNS | Source |
+|---|---|---|---|
+| Rapid Reps | Pre-Throwing | Low | Described in the V8 document |
+| Rebounds | Pre-Throwing | Low | Described in the V8 document |
+| Skin The Cat | Accessory | Low | Described in the V8 document |
+| Dumbbell ER | Accessory | Low | **Technique not given**; standard dumbbell external rotation written from the name. Old-name lookup: Dumbbell External Rotation |
+| Prone Y Iso | Accessory | Low | Time from the V8 document; position from the name |
+| Biceps Curl Iso | Accessory | Low | Time from the V8 document; position from the name |
+| Bent-Arm Plank Iso | Accessory | Low | Time from the V8 document; "elbows bent" from the name |
+| 90/90 Breathing | Pre-Throwing | Low | Purpose from the V8 document; position is the standard 90/90 breathing setup |
+
+**Conflict to resolve.** `Salzman_Training_Principles_V8.md` (Part 4 and sections 3.6 and 3.7) and `Salzman_Throwing_Program_V8.md` still tell Claude to use names that are no longer in the library: Landmine IR Slow Lowering, Half-Kneeling Row Slow Lowering, Hand Drop and Stick, Single-Arm Dead Hang, Hip Bridge Reach and Rotate, Overcoming Isometric Wrist Series, Chain Walk-Through (Dry), Long Toss from Chain Position, Mound Work from Chain Position. A program built to those documents will have lines the import skips as "Not in library" until either the library or the documents change. The V8 documents describe most of these in enough detail to write the library entries.
+
+Checks: typecheck pass, 197 tests pass, build compiles.
