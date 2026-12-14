@@ -24,7 +24,7 @@ function resolve(line: string): Outcome {
 
 describe('paste lines resolve against the cleaned library', () => {
   const cases: [string, Outcome][] = [
-    ['MONDAY | Main Exercises | Barbell Back Squat | 3x5 @ RPE 8', { result: 'found', name: 'Barbell Back Squat' }],
+    ['MONDAY | Main Exercises | Front Squat | 3x5 @ RPE 8', { result: 'found', name: 'Front Squat' }],
     ['MONDAY | Throwing | Moderate Long Toss | 35 @ I3', { result: 'found', name: 'Moderate Intent Long Toss' }], // renamed: old name still works
     ['MONDAY | Throwing | Moderate Intent Long Toss | 35 @ I3', { result: 'found', name: 'Moderate Intent Long Toss' }], // new name
     ['TUESDAY | Throwing | moderate long toss | 35 @ I3', { result: 'found', name: 'Moderate Intent Long Toss' }], // capitals do not matter
@@ -33,6 +33,12 @@ describe('paste lines resolve against the cleaned library', () => {
     ['WEDNESDAY | Throwing | Ten Toes Long Toss | 20 @ I3', { result: 'found', name: 'Ten Toes Long Toss' }], // new
     ['THURSDAY | Accessory | Single-Arm Dead Hang | 3x30', { result: 'not in library' }], // cut at the coach's request
     ['FRIDAY | Throwing | Slide Steps | 2x10', { result: 'found', name: 'Slide Steps' }],
+    ['MONDAY | Accessory | Bodyweight Single Leg RDL | 3x8', { result: 'found', name: 'Single Leg RDL' }], // merged into the existing Single Leg RDL
+    ['MONDAY | Throwing | On-Line Flat Ground | 25 @ I3', { result: 'found', name: 'On-Line Long Toss' }], // renamed
+    ['MONDAY | Throwing | Mound Work from Chain Position | 10 @ I3', { result: 'found', name: 'Mound Work Reverse Chaining' }], // renamed
+    ['TUESDAY | Main Exercises | Barbell Back Squat | 3x5 @ RPE 8', { result: 'retired', name: 'Barbell Back Squat' }], // retired
+    ['TUESDAY | Main Exercises | Tempo Front Squat | 3x5', { result: 'found', name: 'Tempo Front Squat' }], // renamed from Tempo Back Squat
+    ['TUESDAY | Main Exercises | Tempo Back Squat | 3x5', { result: 'not in library' }], // no old-name alias: a back squat must not turn into a front squat
     ['FRIDAY | Throwing | Made Up Drill | 2x10', { result: 'not in library' }],
     ['SATURDAY | Conditioning | Finger Curls | 2x10', { result: 'bad category' }], // the old "Conditioning" header is mapped earlier in the parser, not here
   ]
@@ -67,9 +73,22 @@ describe('library rules', () => {
   })
 
   it('has the entries the cleanup asked for', () => {
-    for (const n of ['Ten Toes', 'Ten Toes Long Toss', 'Trace Throws', 'Snap Throws', 'Split-Stance Snap Throws',
+    for (const n of ['Upper Body Altitude Drop', 'Mound Work Reverse Chaining', 'Single Leg Stance Hold', 'Split Squat', 'Plate Pinches', 'Altitude Drops',
+      'Barbell Squat Jump', 'Barbell Overhead Press for Speed', 'Overcoming Isometric Lunge', 'Tempo Front Squat', 'On-Line Long Toss',
+      'Ten Toes', 'Ten Toes Long Toss', 'Trace Throws', 'Snap Throws', 'Split-Stance Snap Throws',
       'Reverse Stationary Throws', 'Stepovers', 'Stomp and Stepovers', 'Slide Steps']) {
       expect(findExerciseByName(live, n), n).toBeTruthy()
+    }
+  })
+
+  it('retires the exercises the coach removed', () => {
+    for (const n of ['Roll-In Throws', 'Flecha Javelin Throw', 'Turbo Javelin Throw', 'Variable Condition Flat Ground', 'Landmine Push Jerk',
+      'Barbell Back Squat', 'Band Finger Flexion Release Position']) {
+      expect(findExerciseByName(BUILT_IN_EXERCISES, n)?.deprecated, n).toBe(true)
+    }
+    // Cut outright (never retired): the placeholder entries.
+    for (const n of ['Landmine IR Slow Lowering', 'Overcoming Isometric Wrist Series', 'Single-Arm Dead Hang']) {
+      expect(findExerciseByName(BUILT_IN_EXERCISES, n), n).toBeUndefined()
     }
   })
 

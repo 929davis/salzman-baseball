@@ -337,3 +337,31 @@ At the coach's request, these nine entries were **removed** (not retired) from `
 Confirmed by the coach and kept as written: **Ten Toes** ("a stationary throw: your feet stay in place") and **Ten Toes Long Toss**. The "to be confirmed" wording was removed from Ten Toes Long Toss.
 
 The unsure items in section 4 that were about those nine entries (1, 2 and 3) no longer apply. The library now has 259 entries: 254 live and 5 retired.
+
+## 8. Update: coach's list of edits (branch `library-cut-nine`)
+
+**Description changed**: POW Walks ("Walking with the arms held up at 90 degrees, elbows at shoulder height, 3 min total time.").
+
+**Retired (hidden from pickers and the export; the paste import still recognises the name and says it is retired)**: Roll-In Throws, Flecha Javelin Throw, Turbo Javelin Throw, Variable Condition Flat Ground, Landmine Push Jerk, Barbell Back Squat, Band Finger Flexion Release Position.
+
+**Already cut earlier, nothing more to do**: Landmine IR Slow Lowering, Overcoming Isometric Wrist Series.
+
+**Renamed** (the old name still resolves unless noted):
+| Old | New | Notes |
+|---|---|---|
+| Single Leg Pitching Stance Hold | Single Leg Stance Hold | |
+| On-Line Flat Ground | On-Line Long Toss | Description now says 120-180 feet max |
+| Band Overhead Press for Speed | Barbell Overhead Press for Speed | Description and equipment tier changed to match (barbell, E1) |
+| Band-Resisted Squat Jump | Barbell Squat Jump | Description and equipment tier changed to match (barbell, E1) |
+| Overspeed Eccentric Drop | Altitude Drops | Description unchanged |
+| Lead Leg Block Isometric | Overcoming Isometric Lunge | Description unchanged |
+| Bodyweight Split Squat | Split Squat | |
+| Bodyweight Single Leg RDL | (merged into) Single Leg RDL | A "Single Leg RDL" already existed, so the bodyweight entry was removed and its name kept as an old name of the existing one |
+| Tempo Back Squat | Tempo Front Squat | **No old-name alias**, so an old pasted "Tempo Back Squat" is reported as not in the library rather than silently becoming a front squat |
+| Finger Curls | Plate Pinches | **No old-name alias.** Description rewritten from the name only: "Pinch one or two smooth weight plates together between your fingers and thumb and hold." |
+| Hand Drop and Stick | Upper Body Altitude Drop | Re-added after being cut. Description: "Upper body altitude drop. Hold the bottom portion (the landing) for 6 to 8 seconds." Speed/Power, Moderate CNS (guess) |
+| Mound Work from Chain Position | Mound Work Reverse Chaining | Re-added after being cut. Description: "Start at the release point and work the entire throw in reverse. Then come set, and execute a throw from the stretch position." Throwing, High CNS (guess) |
+
+**Open items**: Plate Pinches overlaps with Pinch Hold and Plate Pinch Carry. Category and CNS for Upper Body Altitude Drop and Mound Work Reverse Chaining are guesses. Altitude Drops and Altitude Landing are now close in name. The library now has 248 live exercises.
+
+Checks: typecheck pass, 195 tests pass, build compiles. Not merged.
