@@ -46,22 +46,9 @@ Branch: `library-cleanup-v8` (not pushed, not merged). Date: 2026-12-13.
 - `LIBRARY_VERSION = '8.0'` and `LIBRARY_LAST_CLEANED = '2026-12-13'`, printed in the header of the new export.
 - **Markdown export**: `node scripts/export-library-markdown.mjs` writes `docs/Salzman_Exercise_Library_For_Claude.md` (263 live exercises, retired ones left out, older names shown). Built-in entries only; coach-added exercises and in-app edits live in Supabase and are not in it.
 
-**Counts**: 258 before, 268 after (10 added). Retired: 5 (4 already, plus Reverse Throws). Live: 263.
+**Counts**: 258 before, 259 after (1 added: Ten Toes Long Toss; the nine other new entries were cut, see the update at the end). Retired: 5 (4 already, plus Reverse Throws). Live: 254.
 
-**Added** (all `deprecated: false`, no `movement_category`/`equipment_tier`, which keeps the gate and equipment rules from touching them, same as the other `imp_` entries):
-
-| id | Name | Category | CNS | Why that category |
-|---|---|---|---|---|
-| imp_072 | Landmine IR Slow Lowering | Post-Throwing | Low | Matches Side Lying ER Slow Lowering (imp_021) |
-| imp_073 | Half-Kneeling Row Slow Lowering | Accessory | Low | Matches the other row entries |
-| imp_074 | Hand Drop and Stick | Speed/Power | Moderate | Nearest entry is Drop and Stick (ex_086). **Unsure** |
-| imp_075 | Single-Arm Dead Hang | Accessory | Low | Matches Pull-Up pattern. Load method: time |
-| imp_076 | Hip Bridge Reach and Rotate | Accessory | Low | **Unsure** (could be Pre-Throwing). Load method: bodyweight |
-| imp_077 | Overcoming Isometric Wrist Series | Accessory | Low | Matches the other isometrics |
-| imp_078 | Chain Walk-Through (Dry) | Pre-Throwing | Low | Dry, no ball. **Unsure** |
-| imp_079 | Long Toss from Chain Position | Throwing | Moderate | **Unsure** |
-| imp_080 | Mound Work from Chain Position | Throwing | High | **Unsure** |
-| imp_081 | Ten Toes Long Toss | Throwing | Moderate | **Unsure** |
+**Added**: Ten Toes Long Toss (imp_081, Throwing, Moderate), confirmed by the coach. The other nine entries first added (imp_072 to imp_080) were cut at the coach's request; see the update at the end.
 
 Already in the library and updated (not duplicated): Ten Toes, Trace Throws, and the six winter drills (Snap Throws, Split-Stance Snap Throws, Reverse Stationary Throws, Stepovers, Stomp and Stepovers, Slide Steps). Each winter drill now says it is done daily in winter.
 
@@ -342,3 +329,60 @@ These are over two sentences or use jargon (central nervous system load, ledger,
 - Other tests in the file: every id is unique; no name or older name is used twice; every category and CNS value is valid; **no live name or description contains gate wording, an I-code or "Toren"**; every entry you asked for exists; the six winter drills mention winter.
 - The CSV/JSON exporter was edited to read the new file but not run (needs the database key). The markdown generator was run.
 - Not pushed. Not merged. Not applied to the live database (nothing here touches it).
+
+## 7. Update: nine placeholder entries cut
+
+At the coach's request, these nine entries were **removed** (not retired) from `lib/exerciseLibrary.ts`: Landmine IR Slow Lowering, Half-Kneeling Row Slow Lowering, Hand Drop and Stick, Single-Arm Dead Hang, Hip Bridge Reach and Rotate, Overcoming Isometric Wrist Series, Chain Walk-Through (Dry), Long Toss from Chain Position, Mound Work from Chain Position (imp_072 to imp_080). They were live for only a short time before the cut. If a program was built with one of them in that window, its saved copy still shows the name, but the paste import will no longer find it.
+
+Confirmed by the coach and kept as written: **Ten Toes** ("a stationary throw: your feet stay in place") and **Ten Toes Long Toss**. The "to be confirmed" wording was removed from Ten Toes Long Toss.
+
+The unsure items in section 4 that were about those nine entries (1, 2 and 3) no longer apply. The library now has 259 entries: 254 live and 5 retired.
+
+## 8. Update: coach's list of edits (branch `library-cut-nine`)
+
+**Description changed**: POW Walks ("Walking with the arms held up at 90 degrees, elbows at shoulder height, 3 min total time.").
+
+**Retired (hidden from pickers and the export; the paste import still recognises the name and says it is retired)**: Roll-In Throws, Flecha Javelin Throw, Turbo Javelin Throw, Variable Condition Flat Ground, Landmine Push Jerk, Barbell Back Squat, Band Finger Flexion Release Position.
+
+**Already cut earlier, nothing more to do**: Landmine IR Slow Lowering, Overcoming Isometric Wrist Series.
+
+**Renamed** (the old name still resolves unless noted):
+| Old | New | Notes |
+|---|---|---|
+| Single Leg Pitching Stance Hold | Single Leg Stance Hold | |
+| On-Line Flat Ground | On-Line Long Toss | Description now says 120-180 feet max |
+| Band Overhead Press for Speed | Barbell Overhead Press for Speed | Description and equipment tier changed to match (barbell, E1) |
+| Band-Resisted Squat Jump | Barbell Squat Jump | Description and equipment tier changed to match (barbell, E1) |
+| Overspeed Eccentric Drop | Altitude Drops | Description unchanged |
+| Lead Leg Block Isometric | Overcoming Isometric Lunge | Description unchanged |
+| Bodyweight Split Squat | Split Squat | |
+| Bodyweight Single Leg RDL | (merged into) Single Leg RDL | A "Single Leg RDL" already existed, so the bodyweight entry was removed and its name kept as an old name of the existing one |
+| Tempo Back Squat | Tempo Front Squat | **No old-name alias**, so an old pasted "Tempo Back Squat" is reported as not in the library rather than silently becoming a front squat |
+| Finger Curls | Plate Pinches | **No old-name alias.** Description rewritten from the name only: "Pinch one or two smooth weight plates together between your fingers and thumb and hold." |
+| Hand Drop and Stick | Upper Body Altitude Drop | Re-added after being cut. Description: "Upper body altitude drop. Hold the bottom portion (the landing) for 6 to 8 seconds." Speed/Power, Moderate CNS (guess) |
+| Mound Work from Chain Position | Mound Work Reverse Chaining | Re-added after being cut. Description: "Start at the release point and work the entire throw in reverse. Then come set, and execute a throw from the stretch position." Throwing, High CNS (guess) |
+
+**Open items**: Plate Pinches overlaps with Pinch Hold and Plate Pinch Carry. Category and CNS for Upper Body Altitude Drop and Mound Work Reverse Chaining are guesses. Altitude Drops and Altitude Landing are now close in name. The library now has 248 live exercises.
+
+Checks: typecheck pass, 195 tests pass, build compiles. Not merged.
+
+## 9. Update: two more cuts, eight entries added from the V8 document
+
+**Cut** (removed outright): Hand Drop and Stick (which had become Upper Body Altitude Drop) and Mound Work from Chain Position (which had become Mound Work Reverse Chaining). Both old and new names no longer resolve.
+
+**Added** (imp_082 to imp_089), with doses and wording taken from `Salzman_Training_Principles_V8.md` (sections 3.6 and 3.7):
+
+| Name | Category | CNS | Source |
+|---|---|---|---|
+| Rapid Reps | Pre-Throwing | Low | Described in the V8 document |
+| Rebounds | Pre-Throwing | Low | Described in the V8 document |
+| Skin The Cat | Accessory | Low | Described in the V8 document |
+| Dumbbell ER | Accessory | Low | **Technique not given**; standard dumbbell external rotation written from the name. Old-name lookup: Dumbbell External Rotation |
+| Prone Y Iso | Accessory | Low | Time from the V8 document; position from the name |
+| Biceps Curl Iso | Accessory | Low | Time from the V8 document; position from the name |
+| Bent-Arm Plank Iso | Accessory | Low | Time from the V8 document; "elbows bent" from the name |
+| 90/90 Breathing | Pre-Throwing | Low | Purpose from the V8 document; position is the standard 90/90 breathing setup |
+
+**Conflict to resolve.** `Salzman_Training_Principles_V8.md` (Part 4 and sections 3.6 and 3.7) and `Salzman_Throwing_Program_V8.md` still tell Claude to use names that are no longer in the library: Landmine IR Slow Lowering, Half-Kneeling Row Slow Lowering, Hand Drop and Stick, Single-Arm Dead Hang, Hip Bridge Reach and Rotate, Overcoming Isometric Wrist Series, Chain Walk-Through (Dry), Long Toss from Chain Position, Mound Work from Chain Position. A program built to those documents will have lines the import skips as "Not in library" until either the library or the documents change. The V8 documents describe most of these in enough detail to write the library entries.
+
+Checks: typecheck pass, 197 tests pass, build compiles.

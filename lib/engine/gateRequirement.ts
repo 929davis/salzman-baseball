@@ -8,7 +8,7 @@ const EXERCISE_GATE_REQUIREMENTS: Record<string, Gate> = {
   ex_069: 'G1', // Trap Bar Jump
   ex_070: 'G1', // DB Jump Shrug
   ex_071: 'G1', // DB Squat Jump
-  ex_072: 'G1', // Band-Resisted Squat Jump
+  ex_072: 'G1', // Barbell Squat Jump (was Band-Resisted Squat Jump)
   ex_073: 'G1', // Weighted Broad Jump
   ex_074: 'G1', // Weighted Lateral Bound
 }
@@ -17,7 +17,7 @@ const EXERCISE_GATE_REQUIREMENTS: Record<string, Gate> = {
 // per-exercise exceptions within it.
 const CATEGORY_GATE_REQUIREMENTS: Record<string, Gate> = {
   unilateral_lateral_power: 'G2', // single-leg plyometrics: Lateral Bound, Skater Jump (unloaded)
-  keat: 'G3', // Depth Jump, Altitude Landing, Overspeed Eccentric Drop
+  keat: 'G3', // Depth Jump, Altitude Landing, Altitude Drops (was Overspeed Eccentric Drop)
 }
 
 // Bounce-phase throwing drills (hop throws) are single-leg plyometric ground contacts, same
