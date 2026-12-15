@@ -25,7 +25,7 @@ export default function SignupPage() {
       email,
       password,
       options: {
-        data: { full_name: fullName, role: 'pitcher' },
+        data: { full_name: fullName },
         emailRedirectTo: `${window.location.origin}/auth/callback`
       }
     })
