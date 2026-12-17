@@ -1,7 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
@@ -12,8 +11,14 @@ export default function SignupPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [inviteCode, setInviteCode] = useState('')
+  const [inviteRequired, setInviteRequired] = useState(false)
   const router = useRouter()
-  const supabase = createClient()
+
+  // Ask the server whether an invite code is needed (it is only when the owner has set one).
+  useEffect(() => {
+    fetch('/api/auth/signup').then(r => r.json()).then(d => setInviteRequired(!!d.required)).catch(() => {})
+  }, [])
 
   const handleSignup = async () => {
     if (!fullName.trim()) { setError('Please enter your full name'); return }
@@ -21,15 +26,17 @@ export default function SignupPage() {
     if (password.length < 6) { setError('Password must be at least 6 characters'); return }
     setLoading(true)
     setError('')
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName, role: 'pitcher' },
-        emailRedirectTo: `${window.location.origin}/auth/callback`
-      }
-    })
-    if (error) { setError(error.message); setLoading(false); return }
+    // Sign-up goes through our server route so the optional invite code is checked on the server.
+    let errMsg = ''
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, fullName, inviteCode }),
+      })
+      if (!res.ok) errMsg = (await res.json().catch(() => ({}))).error ?? 'Could not sign up. Please try again.'
+    } catch { errMsg = 'Could not reach the server. Check your connection and try again.' }
+    if (errMsg) { setError(errMsg); setLoading(false); return }
     setSuccess(true)
     setLoading(false)
   }
@@ -65,10 +72,16 @@ export default function SignupPage() {
             <label style={{display:'block',fontSize:'11px',fontWeight:'600',color:'#7d8590',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'6px'}}>Email</label>
             <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" style={{width:'100%',background:'#0d1117',border:'1px solid #30363d',borderRadius:'8px',padding:'10px 14px',fontSize:'14px',color:'#e6edf3',boxSizing:'border-box',outline:'none'}}/>
           </div>
-          <div style={{marginBottom:'20px'}}>
+          <div style={{marginBottom: inviteRequired ? '16px' : '20px'}}>
             <label style={{display:'block',fontSize:'11px',fontWeight:'600',color:'#7d8590',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'6px'}}>Password</label>
             <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Min 6 characters" style={{width:'100%',background:'#0d1117',border:'1px solid #30363d',borderRadius:'8px',padding:'10px 14px',fontSize:'14px',color:'#e6edf3',boxSizing:'border-box',outline:'none'}}/>
           </div>
+          {inviteRequired && (
+            <div style={{marginBottom:'20px'}}>
+              <label style={{display:'block',fontSize:'11px',fontWeight:'600',color:'#7d8590',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'6px'}}>Invite Code</label>
+              <input type="text" value={inviteCode} onChange={e=>setInviteCode(e.target.value)} placeholder="From Coach" autoCapitalize="none" autoCorrect="off" style={{width:'100%',background:'#0d1117',border:'1px solid #30363d',borderRadius:'8px',padding:'10px 14px',fontSize:'14px',color:'#e6edf3',boxSizing:'border-box',outline:'none'}}/>
+            </div>
+          )}
           <button onClick={handleSignup} disabled={loading} style={{width:'100%',background:'#e8b84b',color:'#0d1117',border:'none',borderRadius:'8px',padding:'12px',fontSize:'14px',fontWeight:'700',cursor:loading?'not-allowed':'pointer',opacity:loading?0.7:1}}>
             {loading ? 'Creating account...' : 'Create Account'}
           </button>
