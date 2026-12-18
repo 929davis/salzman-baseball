@@ -39,6 +39,7 @@ export type PushupFormFill = {
   rows: { contactTime: string; bottomTime: string; leaveTime: string }[]
   finalContactTime: string
   stabilizationTime: string
+  returnToUprightTime: string
 }
 // Past saved results for the comparison strip: avg RSI (hop) or avg flight time in seconds (push-up).
 export type RepHistoryEntry = { date: string; value: number }
@@ -78,6 +79,7 @@ export default function RepVideoTool(props: Props) {
   const [captureFps, setCaptureFps] = useState(240)
   const [marks, setMarks] = useState<number[]>([])
   const [stabT, setStabT] = useState<number | null>(null)
+  const [uprightT, setUprightT] = useState<number | null>(null)
   const [includeBottom, setIncludeBottom] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -165,12 +167,13 @@ export default function RepVideoTool(props: Props) {
     const input: PlyoPushupInput = {
       reps, finalContactTime: real(finalRaw, slowMo),
       stabilizationTime: stabT != null ? real(stabT, slowMo) : undefined,
+      returnToUprightTime: uprightT != null ? real(uprightT, slowMo) : undefined,
     }
     const err = validatePlyoPushupSequence(input)
     if (err) return { input, err, metrics: null, summary: null }
     const metrics = calcPlyoPushupMetrics(input)
-    return { input, err: null, metrics, summary: summarizePlyoPushupTest(metrics, input.stabilizationTime, input.finalContactTime) }
-  }, [kind, marks, step, includeBottom, stabT, slowMo])
+    return { input, err: null, metrics, summary: summarizePlyoPushupTest(metrics, input.stabilizationTime, input.finalContactTime, input.returnToUprightTime) }
+  }, [kind, marks, step, includeBottom, stabT, uprightT, slowMo])
 
   const primary = kind === 'hop' ? hopData?.summary?.avgRsi : pushData?.summary?.avgFlightSec
   const compare = useMemo(() => {
@@ -244,7 +247,7 @@ export default function RepVideoTool(props: Props) {
     // "#t=0.001" makes Safari draw the first frame instead of leaving the player black until play.
     const url = URL.createObjectURL(source)
     urlRef.current = url
-    setMarks([]); setStabT(null); setMsg(null); setT(0); setPlaying(false)
+    setMarks([]); setStabT(null); setUprightT(null); setMsg(null); setT(0); setPlaying(false)
     setSrc(`${url}#t=0.001`)
     // A video the browser cannot decode sometimes never reports an error: the box just stays black.
     // If nothing has loaded after 12 seconds, say so instead of leaving a black screen.
@@ -370,7 +373,7 @@ export default function RepVideoTool(props: Props) {
   }
   const toggleBottom = () => {
     if (marks.length > 0 && !window.confirm('Changing this clears the markers you have set. Continue?')) return
-    setMarks([]); setStabT(null); setIncludeBottom(b => !b); setMsg(null)
+    setMarks([]); setStabT(null); setUprightT(null); setIncludeBottom(b => !b); setMsg(null)
   }
 
   const apply = () => {
@@ -397,6 +400,7 @@ export default function RepVideoTool(props: Props) {
         }),
         finalContactTime: fmtSec(marks[k * step], slowMo),
         stabilizationTime: stabT != null ? fmtSec(stabT, slowMo) : '',
+        returnToUprightTime: uprightT != null ? fmtSec(uprightT, slowMo) : '',
       })
     }
     setMsg({ ok: true, text: `Times sent to the form below. Review them and tap Calculate.` })
@@ -522,6 +526,12 @@ export default function RepVideoTool(props: Props) {
                   <div style={{ position: 'absolute', left: 3, top: 0, background: C.gold, color: '#0d1117', fontSize: 9, fontWeight: 800, borderRadius: 3, padding: '1px 5px' }}>Stable</div>
                 </div>
               )}
+              {kind === 'pushup' && uprightT != null && (
+                <div style={{ position: 'absolute', left: xOf(uprightT), top: 20, height: 90, pointerEvents: 'none' }}>
+                  <div style={{ position: 'absolute', left: -1, top: 0, width: 2, height: 84, background: '#a371f7' }} />
+                  <div style={{ position: 'absolute', left: 3, top: 14, background: '#a371f7', color: '#0d1117', fontSize: 9, fontWeight: 800, borderRadius: 3, padding: '1px 5px' }}>Upright</div>
+                </div>
+              )}
 
               {hasVideo && (
                 <div style={{ position: 'absolute', left: xOf(t), top: 6, height: 98, pointerEvents: 'none' }}>
@@ -565,8 +575,8 @@ export default function RepVideoTool(props: Props) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <button style={{ ...bigBtn(roleColor(marks.length)), flex: '1 1 220px' }} onClick={markNext}>Mark: {nextLabel}</button>
             <button style={{ ...bigBtn('transparent', C.text), border: `1px solid ${C.border}`, opacity: marks.length ? 1 : 0.4 }} disabled={!marks.length} onClick={undo}>Undo</button>
-            <button style={{ ...bigBtn('transparent', C.textMuted), border: `1px solid ${C.border}`, opacity: marks.length ? 1 : 0.4 }} disabled={!marks.length && stabT == null}
-              onClick={() => { setMarks([]); setStabT(null); setMsg(null) }}>Reset all</button>
+            <button style={{ ...bigBtn('transparent', C.textMuted), border: `1px solid ${C.border}`, opacity: marks.length ? 1 : 0.4 }} disabled={!marks.length && stabT == null && uprightT == null}
+              onClick={() => { setMarks([]); setStabT(null); setUprightT(null); setMsg(null) }}>Reset all</button>
           </div>
           <div style={{ fontSize: 11, color: C.textDim, marginTop: 8, lineHeight: 1.5 }}>
             {kind === 'hop'
@@ -580,6 +590,13 @@ export default function RepVideoTool(props: Props) {
                 <>
                   <span style={{ fontSize: 11, color: C.gold }}>{stabT.toFixed(3)} s</span>
                   <button aria-label="Clear stabilization" onClick={() => setStabT(null)} style={{ background: 'transparent', border: 'none', color: C.textMuted, cursor: 'pointer', fontSize: 14 }}>×</button>
+                </>
+              )}
+              <button style={{ ...bigBtn('transparent', '#a371f7'), border: '1px solid #a371f7', padding: '9px 12px' }} onClick={() => setUprightT(nowT())}>Set return to upright (optional)</button>
+              {uprightT != null && (
+                <>
+                  <span style={{ fontSize: 11, color: '#a371f7' }}>{uprightT.toFixed(3)} s</span>
+                  <button aria-label="Clear return to upright" onClick={() => setUprightT(null)} style={{ background: 'transparent', border: 'none', color: C.textMuted, cursor: 'pointer', fontSize: 14 }}>×</button>
                 </>
               )}
             </div>

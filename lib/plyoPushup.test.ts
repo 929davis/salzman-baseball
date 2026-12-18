@@ -35,6 +35,28 @@ describe('validatePlyoPushupSequence',()=>{
     const input:PlyoPushupInput={reps:[{contactTime:0,leaveTime:0.3}],finalContactTime:0.8,stabilizationTime:0.7}
     expect(validatePlyoPushupSequence(input)).toMatch(/Stabilization/)
   })
+  it('accepts return to upright after stabilization, or after the final landing when there is no stabilization',()=>{
+    const base={reps:[{contactTime:0,leaveTime:0.3}],finalContactTime:0.8}
+    expect(validatePlyoPushupSequence({...base,stabilizationTime:1.0,returnToUprightTime:1.5})).toBeNull()
+    expect(validatePlyoPushupSequence({...base,returnToUprightTime:1.5})).toBeNull()
+  })
+  it('rejects return to upright that is not after stabilization / the final landing',()=>{
+    const base={reps:[{contactTime:0,leaveTime:0.3}],finalContactTime:0.8}
+    expect(validatePlyoPushupSequence({...base,stabilizationTime:1.0,returnToUprightTime:0.9})).toMatch(/after landing stabilization/)
+    expect(validatePlyoPushupSequence({...base,returnToUprightTime:0.8})).toMatch(/after the final landing/)
+  })
+})
+
+describe('return to upright duration',()=>{
+  it('is measured from the final landing, timing only',()=>{
+    const input:PlyoPushupInput={reps:[{contactTime:0,leaveTime:0.3}],finalContactTime:0.8,returnToUprightTime:1.5}
+    const s=summarizePlyoPushupTest(calcPlyoPushupMetrics(input),undefined,0.8,1.5)
+    expect(s.returnToUprightSec).toBeCloseTo(0.7,6)
+  })
+  it('is undefined when not entered',()=>{
+    const input:PlyoPushupInput={reps:[{contactTime:0,leaveTime:0.3}],finalContactTime:0.8}
+    expect(summarizePlyoPushupTest(calcPlyoPushupMetrics(input),undefined,0.8).returnToUprightSec).toBeUndefined()
+  })
 })
 
 describe('calcPlyoPushupMetrics',()=>{

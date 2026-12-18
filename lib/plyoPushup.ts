@@ -18,13 +18,14 @@ export type PlyoPushupInput={
   reps:PushupRep[]
   finalContactTime:number     // the landing that ends the LAST rep's flight
   stabilizationTime?:number   // optional: when the athlete fully stabilizes after finalContactTime
+  returnToUprightTime?:number // optional: when the athlete is back upright after the final landing (after stabilization, if entered)
 }
 
 // Validates internal rep ordering (contact < bottom < leave), chronological ordering between
 // reps, and that finalContactTime/stabilizationTime come after everything else. Returns an
 // error message naming the problem, or null if valid.
 export function validatePlyoPushupSequence(input:PlyoPushupInput):string|null{
-  const {reps,finalContactTime,stabilizationTime}=input
+  const {reps,finalContactTime,stabilizationTime,returnToUprightTime}=input
   if (reps.length===0) return 'Enter at least one rep.'
   for (let i=0;i<reps.length;i++){
     const r=reps[i]
@@ -42,6 +43,12 @@ export function validatePlyoPushupSequence(input:PlyoPushupInput):string|null{
   }
   if (stabilizationTime!=null&&!isNaN(stabilizationTime)&&stabilizationTime<=finalContactTime){
     return 'Stabilization time must come after the final landing.'
+  }
+  // Same order as the CMJ: landing, then landing stabilization, then return to upright.
+  if (returnToUprightTime!=null&&!isNaN(returnToUprightTime)){
+    const hasStab=stabilizationTime!=null&&!isNaN(stabilizationTime)
+    const after=hasStab?(stabilizationTime as number):finalContactTime
+    if (returnToUprightTime<=after) return hasStab?'Return to upright must come after landing stabilization.':'Return to upright must come after the final landing.'
   }
   return null
 }
@@ -75,9 +82,10 @@ export type PlyoPushupSummary={
   // more consistent trial-to-trial. Undefined with fewer than 2 reps.
   flightConsistencyPct?:number
   stabilizationSec?:number
+  returnToUprightSec?:number // returnToUprightTime - finalContactTime (timing only), like the CMJ
 }
 
-export function summarizePlyoPushupTest(metrics:PushupRepMetrics[],stabilizationTime:number|undefined,finalContactTime:number):PlyoPushupSummary{
+export function summarizePlyoPushupTest(metrics:PushupRepMetrics[],stabilizationTime:number|undefined,finalContactTime:number,returnToUprightTime?:number):PlyoPushupSummary{
   const repCount=metrics.length
   const contactTimes=metrics.map(m=>m.groundContactSec)
   const flightTimes=metrics.map(m=>m.flightSec)
@@ -92,5 +100,6 @@ export function summarizePlyoPushupTest(metrics:PushupRepMetrics[],stabilization
     flightConsistencyPct=(Math.sqrt(variance)/mean)*100
   }
   const stabilizationSec=stabilizationTime!=null?stabilizationTime-finalContactTime:undefined
-  return {repCount,avgGroundContactSec,bestGroundContactSec,avgFlightSec,bestFlightSec,flightConsistencyPct,stabilizationSec}
+  const returnToUprightSec=returnToUprightTime!=null?returnToUprightTime-finalContactTime:undefined
+  return {repCount,avgGroundContactSec,bestGroundContactSec,avgFlightSec,bestFlightSec,flightConsistencyPct,stabilizationSec,returnToUprightSec}
 }
