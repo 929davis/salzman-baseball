@@ -27,6 +27,7 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
   const [rows,setRows]=useState<RepRow[]>(BLANK_ROWS)
   const [finalContactTime,setFinalContactTime]=useState('')
   const [stabilizationTime,setStabilizationTime]=useState('')
+  const [returnToUprightTime,setReturnToUprightTime]=useState('')
   const [err,setErr]=useState('')
   const [result,setResult]=useState<{metrics:ReturnType<typeof calcPlyoPushupMetrics>,summary:ReturnType<typeof summarizePlyoPushupTest>}|null>(null)
   const [saving,setSaving]=useState(false)
@@ -52,11 +53,12 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
       reps:rows.map(r=>({contactTime:parseTime(r.contactTime),bottomTime:r.bottomTime.trim()?parseTime(r.bottomTime):undefined,leaveTime:parseTime(r.leaveTime)})),
       finalContactTime:parseTime(finalContactTime),
       stabilizationTime:stabilizationTime.trim()?parseTime(stabilizationTime):undefined,
+      returnToUprightTime:returnToUprightTime.trim()?parseTime(returnToUprightTime):undefined,
     }
     const ordErr=validatePlyoPushupSequence(input)
     if (ordErr){setErr(ordErr);return}
     const metrics=calcPlyoPushupMetrics(input)
-    const summary=summarizePlyoPushupTest(metrics,input.stabilizationTime,input.finalContactTime)
+    const summary=summarizePlyoPushupTest(metrics,input.stabilizationTime,input.finalContactTime,input.returnToUprightTime)
     setResult({metrics,summary})
   }
 
@@ -77,6 +79,8 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
       best_flight_sec:result.summary.bestFlightSec,
       flight_consistency_pct:result.summary.flightConsistencyPct??null,
       stabilization_sec:result.summary.stabilizationSec??null,
+      // Only sent when entered, so saves without it keep working before sql/plyo_pushup_return_to_upright.sql is run.
+      ...(returnToUprightTime.trim()?{upright_frame:Math.round(parseTime(returnToUprightTime)*fpsNum),return_to_upright_sec:result.summary.returnToUprightSec??null}:{}),
     })
     if (error){
       console.error('PlyoPushupPanel: failed to save plyo push-up result',error)
@@ -85,7 +89,7 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
       return
     }
     await fetchHistory()
-    setSaving(false);setResult(null);setRows(BLANK_ROWS);setFinalContactTime('');setStabilizationTime('');setDate(new Date().toISOString().split('T')[0])
+    setSaving(false);setResult(null);setRows(BLANK_ROWS);setFinalContactTime('');setStabilizationTime('');setReturnToUprightTime('');setDate(new Date().toISOString().split('T')[0])
     setSaved(true);setTimeout(()=>setSaved(false),2000)
   }
 
@@ -100,14 +104,14 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
       <div style={{...card,background:'rgba(88,166,255,0.05)',border:'1px solid rgba(88,166,255,0.2)'}}>
         <div style={{fontSize:12,fontWeight:700,color:C.blue,marginBottom:4}}>Plyometric Push-Up</div>
         <div style={{fontSize:12,color:C.textMuted,lineHeight:1.6}}>
-          Repeated plyo push-ups, hands leaving the ground each rep. Film at 240fps. For each rep, enter when hands contact the ground and when they leave it; optionally enter the bottom of the lowering phase to split lowering vs. propulsion. Enter the final landing and, if you want it, a stabilization timestamp at the end.
+          Repeated plyo push-ups, hands leaving the ground each rep. Film at 240fps. For each rep, enter the Start Time (hands contact the ground) and the Takeoff Time (hands leave it); optionally enter the Bottom of Loading Phase to split lowering vs. propulsion. Then enter the Landing Time of the final landing and, if you want them, Landing Stabilization and Return to Upright, the same events as the CMJ.
         </div>
       </div>
 
       <RepVideoTool kind="pushup"
         history={history.filter(r=>r.avg_flight_sec!=null).map(r=>({date:r.test_date,value:r.avg_flight_sec}))}
         onApply={(f:PushupFormFill)=>{
-          setFps(f.fps);setRows(f.rows);setFinalContactTime(f.finalContactTime);setStabilizationTime(f.stabilizationTime)
+          setFps(f.fps);setRows(f.rows);setFinalContactTime(f.finalContactTime);setStabilizationTime(f.stabilizationTime);setReturnToUprightTime(f.returnToUprightTime)
           setResult(null);setErr('')
           setTimeout(()=>document.getElementById('pushup-form')?.scrollIntoView({behavior:'smooth',block:'start'}),50)
         }}/>
@@ -124,15 +128,15 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
         {rows.map((row,i)=>(
           <div key={i} style={{display:'flex',gap:8,alignItems:'flex-end',marginBottom:8}}>
             <div style={{flex:1}}>
-              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Hands Contact</div>
+              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Start Time (hands contact)</div>
               <input type="text" style={{...inp,marginBottom:0}} placeholder="e.g. 0:03.20" value={row.contactTime} onChange={e=>updateRow(i,'contactTime',e.target.value)}/>
             </div>
             <div style={{flex:1}}>
-              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Bottom (optional)</div>
+              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Bottom of Loading Phase (optional)</div>
               <input type="text" style={{...inp,marginBottom:0}} placeholder="e.g. 0:03.20" value={row.bottomTime} onChange={e=>updateRow(i,'bottomTime',e.target.value)}/>
             </div>
             <div style={{flex:1}}>
-              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Hands Leave</div>
+              <div style={{fontSize:9,color:C.textDim,marginBottom:3}}>Rep {i+1} Takeoff Time (hands leave)</div>
               <input type="text" style={{...inp,marginBottom:0}} placeholder="e.g. 0:03.20" value={row.leaveTime} onChange={e=>updateRow(i,'leaveTime',e.target.value)}/>
             </div>
             {rows.length>1&&<button onClick={()=>removeRow(i)} style={{background:'none',border:'none',color:C.red,fontSize:18,cursor:'pointer',paddingBottom:8}}>×</button>}
@@ -140,10 +144,12 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
         ))}
         <button onClick={addRow} style={{background:'none',border:`1px dashed ${C.border}`,borderRadius:6,color:C.textMuted,fontSize:12,padding:'8px',width:'100%',cursor:'pointer',marginBottom:12}}>+ Add Rep</button>
 
-        <label style={lbl}>Final Landing</label>
+        <label style={lbl}>Landing Time (final landing)</label>
         <input type="text" style={inp} placeholder="e.g. 0:03.20" value={finalContactTime} onChange={e=>setFinalContactTime(e.target.value)}/>
-        <label style={lbl}>Stabilization (optional)</label>
+        <label style={lbl}>Landing Stabilization (optional)</label>
         <input type="text" style={inp} placeholder="e.g. 0:03.20" value={stabilizationTime} onChange={e=>setStabilizationTime(e.target.value)}/>
+        <label style={lbl}>Return to Upright (optional)</label>
+        <input type="text" style={inp} placeholder="e.g. 0:03.20" value={returnToUprightTime} onChange={e=>setReturnToUprightTime(e.target.value)}/>
 
         {err&&<div style={{color:C.red,fontSize:13,marginBottom:12,padding:'10px',background:'rgba(248,81,73,0.1)',borderRadius:8}}>{err}</div>}
         <button onClick={calculate} style={{background:C.gold,color:C.bg,border:'none',borderRadius:8,padding:'10px',fontSize:13,fontWeight:700,width:'100%',cursor:'pointer'}}>Calculate</button>
@@ -177,8 +183,14 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
             )}
             {result.summary.stabilizationSec!=null&&(
               <div style={{background:'rgba(163,113,247,0.08)',borderRadius:8,padding:10}}>
-                <div style={{fontSize:10,color:C.purple,marginBottom:3}}>Stabilization Time</div>
+                <div style={{fontSize:10,color:C.purple,marginBottom:3}}>Landing Stabilization</div>
                 <div style={{fontSize:16,fontWeight:700,color:C.white}}>{result.summary.stabilizationSec.toFixed(2)}s</div>
+              </div>
+            )}
+            {result.summary.returnToUprightSec!=null&&(
+              <div style={{background:'rgba(163,113,247,0.08)',borderRadius:8,padding:10}}>
+                <div style={{fontSize:10,color:C.purple,marginBottom:3}}>Return to Upright</div>
+                <div style={{fontSize:16,fontWeight:700,color:C.white}}>{result.summary.returnToUprightSec.toFixed(2)}s</div>
               </div>
             )}
           </div>
@@ -203,6 +215,8 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
                 <span style={{color:C.gold}}>Best flight {row.best_flight_sec.toFixed(3)}s</span>
                 {row.flight_consistency_pct!=null&&<span style={{color:C.teal}}>CV {row.flight_consistency_pct.toFixed(1)}%</span>}
                 <span style={{color:C.blue}}>Contact {row.avg_ground_contact_sec.toFixed(3)}s</span>
+                {row.stabilization_sec!=null&&<span style={{color:C.textMuted}}>Stabilize {row.stabilization_sec.toFixed(2)}s</span>}
+                {row.return_to_upright_sec!=null&&<span style={{color:C.textMuted}}>Upright {row.return_to_upright_sec.toFixed(2)}s</span>}
               </div>
             </div>
           ))}
