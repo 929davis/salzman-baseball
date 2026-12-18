@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { parseTime } from '@/lib/cmj'
 import RepVideoTool, { type PushupFormFill } from '@/app/components/RepVideoTool'
 import { validatePlyoPushupSequence, calcPlyoPushupMetrics, summarizePlyoPushupTest, type PlyoPushupInput } from '@/lib/plyoPushup'
+import { estimatePushupForces, predictPushupVelocity, HAND_LOAD_FRACTION, PUSHUP_VELOCITY_MODEL } from '@/lib/pushupVelocity'
 
 const C = {
   bg:'#0d1117',bg2:'#161b22',bg3:'#1c2333',border:'#30363d',
@@ -28,8 +29,9 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
   const [finalContactTime,setFinalContactTime]=useState('')
   const [stabilizationTime,setStabilizationTime]=useState('')
   const [returnToUprightTime,setReturnToUprightTime]=useState('')
+  const [bodyWeightLb,setBodyWeightLb]=useState('')
   const [err,setErr]=useState('')
-  const [result,setResult]=useState<{metrics:ReturnType<typeof calcPlyoPushupMetrics>,summary:ReturnType<typeof summarizePlyoPushupTest>}|null>(null)
+  const [result,setResult]=useState<{metrics:ReturnType<typeof calcPlyoPushupMetrics>,summary:ReturnType<typeof summarizePlyoPushupTest>,forces:ReturnType<typeof estimatePushupForces>|null,velocity:ReturnType<typeof predictPushupVelocity>|null,weightLb:number|null}|null>(null)
   const [saving,setSaving]=useState(false)
   const [saveErr,setSaveErr]=useState('')
   const [saved,setSaved]=useState(false)
@@ -42,6 +44,21 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
   },[pitcherId])
 
   useEffect(()=>{fetchHistory()},[fetchHistory])
+
+  // Prefill body weight: the profile's weight if the coach set one, else the most recent CMJ bodyweight.
+  useEffect(()=>{
+    let cancelled=false
+    ;(async()=>{
+      const {data:prof}=await supabase.from('profiles').select('weight_lbs').eq('id',pitcherId).maybeSingle()
+      let lb=prof?.weight_lbs!=null?Number(prof.weight_lbs):null
+      if (lb==null||!(lb>0)){
+        const {data:cmj}=await supabase.from('cmj_results').select('bodyweight,weight_unit').eq('pitcher_id',pitcherId).order('test_date',{ascending:false}).limit(1).maybeSingle()
+        if (cmj?.bodyweight!=null) lb=cmj.weight_unit==='kg'?Number(cmj.bodyweight)/0.453592:Number(cmj.bodyweight)
+      }
+      if (!cancelled&&lb!=null&&lb>0) setBodyWeightLb(String(Math.round(lb*10)/10))
+    })()
+    return ()=>{cancelled=true}
+  },[pitcherId])
 
   const addRow=()=>setRows(r=>[...r,{contactTime:'',bottomTime:'',leaveTime:''}])
   const removeRow=(i:number)=>setRows(r=>r.filter((_,idx)=>idx!==i))
@@ -59,7 +76,12 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
     if (ordErr){setErr(ordErr);return}
     const metrics=calcPlyoPushupMetrics(input)
     const summary=summarizePlyoPushupTest(metrics,input.stabilizationTime,input.finalContactTime,input.returnToUprightTime)
-    setResult({metrics,summary})
+    // Separate, provisional velocity estimate (lib/pushupVelocity.ts). Needs a body weight and the Bottom marker.
+    const wLb=parseFloat(bodyWeightLb)
+    const weightLb=wLb>0?wLb:null
+    const forces=weightLb!=null?estimatePushupForces(metrics.map(m=>({flightSec:m.flightSec,propulsionDurationSec:m.propulsionDurationSec,loweringDurationSec:m.loweringDurationSec})),weightLb):null
+    const velocity=forces?predictPushupVelocity(forces.takeoffNPerLb):null
+    setResult({metrics,summary,forces,velocity,weightLb})
   }
 
   const save=async()=>{
@@ -81,6 +103,12 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
       stabilization_sec:result.summary.stabilizationSec??null,
       // Only sent when entered, so saves without it keep working before sql/plyo_pushup_return_to_upright.sql is run.
       ...(returnToUprightTime.trim()?{upright_frame:Math.round(parseTime(returnToUprightTime)*fpsNum),return_to_upright_sec:result.summary.returnToUprightSec??null}:{}),
+      // Likewise only when an estimate was calculated (needs sql/plyo_pushup_force_estimates.sql).
+      ...(result.forces&&result.forces.avgTakeoffForceN!=null?{
+        est_body_weight_lb:result.weightLb,est_hand_load_fraction:HAND_LOAD_FRACTION,
+        est_avg_takeoff_force_n:result.forces.avgTakeoffForceN,est_avg_landing_force_n:result.forces.avgLandingForceN??null,
+        est_velocity_mph:result.velocity&&result.velocity.ok?result.velocity.mph:null,est_model_version:PUSHUP_VELOCITY_MODEL.version,
+      }:{}),
     })
     if (error){
       console.error('PlyoPushupPanel: failed to save plyo push-up result',error)
@@ -150,6 +178,8 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
         <input type="text" style={inp} placeholder="e.g. 0:03.20" value={stabilizationTime} onChange={e=>setStabilizationTime(e.target.value)}/>
         <label style={lbl}>Return to Upright (optional)</label>
         <input type="text" style={inp} placeholder="e.g. 0:03.20" value={returnToUprightTime} onChange={e=>setReturnToUprightTime(e.target.value)}/>
+        <label style={lbl}>Body weight (lb), for the force and velocity estimates</label>
+        <input type="number" inputMode="decimal" style={inp} placeholder="e.g. 180" value={bodyWeightLb} onChange={e=>setBodyWeightLb(e.target.value)}/>
 
         {err&&<div style={{color:C.red,fontSize:13,marginBottom:12,padding:'10px',background:'rgba(248,81,73,0.1)',borderRadius:8}}>{err}</div>}
         <button onClick={calculate} style={{background:C.gold,color:C.bg,border:'none',borderRadius:8,padding:'10px',fontSize:13,fontWeight:700,width:'100%',cursor:'pointer'}}>Calculate</button>
@@ -193,6 +223,27 @@ export default function PlyoPushupPanel({pitcherId}:{pitcherId:string}){
                 <div style={{fontSize:16,fontWeight:700,color:C.white}}>{result.summary.returnToUprightSec.toFixed(2)}s</div>
               </div>
             )}
+          </div>
+          <div style={{border:`1px dashed ${C.border}`,borderRadius:8,padding:10,marginBottom:12}}>
+            <div style={{fontSize:10,color:C.gold,textTransform:'uppercase' as const,letterSpacing:'0.5px',marginBottom:6}}>Push-Up Velocity Estimate (provisional, low confidence)</div>
+            {result.velocity&&result.velocity.ok?(
+              <>
+                <div style={{fontSize:20,fontWeight:700,color:C.white}}>{result.velocity.mph.toFixed(0)} mph <span style={{fontSize:12,fontWeight:500,color:C.textMuted}}>(typically within about ±{PUSHUP_VELOCITY_MODEL.typicalErrorMph.toFixed(0)} mph)</span></div>
+                <div style={{fontSize:12,color:C.textMuted,marginTop:6,lineHeight:1.6}}>
+                  Estimated hand force: takeoff about {Math.round(result.forces?.avgTakeoffForceN??0)} N{result.forces?.avgLandingForceN!=null?`, landing about ${Math.round(result.forces.avgLandingForceN)} N`:''} (averages worked out from timing, not force-plate peaks).
+                </div>
+              </>
+            ):(
+              <div style={{fontSize:12,color:C.textMuted,lineHeight:1.6}}>
+                {result.weightLb==null?'Enter body weight to get an estimate.'
+                  :result.forces?.avgTakeoffForceN==null?'Mark the Bottom of Loading Phase on at least one rep to get an estimate.'
+                  :result.velocity&&!result.velocity.ok&&result.velocity.reason==='outside_range'?'This result is outside the range the estimate was built on, so no velocity is shown.'
+                  :'No estimate available.'}
+              </div>
+            )}
+            <div style={{fontSize:11,color:C.textDim,marginTop:6,lineHeight:1.5}}>
+              Separate from the CMJ estimate, so the two can disagree. Built from Driveline&apos;s public push-up data, where push-up force only weakly tracks pitch speed (r ≈ {PUSHUP_VELOCITY_MODEL.correlation.toFixed(2)}). It does not know age or playing level. Treat it as one rough clue, not a prediction to share.
+            </div>
           </div>
           <button onClick={save} disabled={saving} style={{background:C.gold,color:C.bg,border:'none',borderRadius:8,padding:'10px',fontSize:13,fontWeight:700,width:'100%',cursor:'pointer'}}>{saving?'Saving...':'Save to Profile'}</button>
           {saved&&<div style={{textAlign:'center',color:C.teal,fontSize:13,fontWeight:600,marginTop:8}}>✓ Saved!</div>}
